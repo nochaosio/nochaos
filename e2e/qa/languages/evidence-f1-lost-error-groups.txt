@@ -1,0 +1,9 @@
+python/results/auto/result.json ql-python-auto-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T21:53:13.710Z
+python/results/collector-gateway/result.json ql-python-collector-gateway-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T22:00:12.893Z
+python/results/manual/result.json ql-python-manual-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T21:55:59.670Z
+nodejs/results/auto/result.json ql-nodejs-auto-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T22:03:25.256Z
+typescript/results/manual/result.json ql-typescript-manual-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T22:06:00.614Z
+java/results/auto/result.json ql-java-auto-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T22:09:03.946Z
+java/results/manual/result.json ql-java-manual-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T22:12:03.156Z
+dotnet/results/auto/result.json ql-dotnet-auto-f1 {'traces': 'PASSOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T22:15:04.938Z
+go/results/manual/result.json ql-go-manual-f1 {'traces': 'FALHOU', 'metrics': 'PASSOU', 'logs': 'PASSOU', 'log_trace_correlation': 'PASSOU', 'error_group': 'FALHOU'} nenhum grupo 2026-11-05T22:18:05.183Z

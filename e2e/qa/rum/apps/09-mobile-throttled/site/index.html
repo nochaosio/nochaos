@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 mobile</title>
+<!--NOCHAOS-->
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; padding: 12px }
+  img.hero { display: block; width: 100%; max-width: 1200px; aspect-ratio: 15 / 7; height: auto }
+  button { padding: 14px 18px; font-size: 18px; margin-top: 12px }
+</style>
+</head>
+<body>
+  <p>Responsive storefront.</p>
+  <img class="hero" src="/hero.png" alt="banner" width="1200" height="560">
+  <button id="menu">Open menu</button> <span id="out"></span>
+  <script>
+    // JS work proportional to CPU: with 4x throttling the click is ~4x slower.
+    document.getElementById('menu').addEventListener('click', () => {
+      const end = performance.now() + 60; while (performance.now() < end) {}
+      document.getElementById('out').textContent = 'menu open';
+    });
+  </script>
+</body>
+</html>

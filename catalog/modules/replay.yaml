@@ -1,0 +1,42 @@
+id: replay
+name: Session replay
+summary: Playback of recorded browser sessions with public share links.
+flag_default: true
+menu: []
+portal:
+  - apps/portal/src/pages/SessionReplay.jsx
+  - apps/portal/src/lib/replayer.js
+backend:
+  - apps/services/internal/api/rum_sessions.go
+  - apps/services/internal/api/rum_share.go
+  - apps/services/internal/api/rum_jobs.go
+  - apps/services/internal/objstore
+  - apps/services/internal/rumstore/share.go
+  - apps/services/internal/collector/service.go
+  - apps/services/plugins/replay/plugin.yaml
+binaries:
+  - apps/services/cmd/rum-collector
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [rum_share_links]
+  stores: [garage]
+tools: [rrweb, garage]
+depends_on: [rum]
+tests:
+  unit:
+    - apps/services/internal/objstore/objstore_test.go
+    - apps/sdk-browser/src/recorder.test.ts
+  e2e:
+    - e2e/suites/web
+docs:
+  internal: docs/modules/replay.md
+  topic: [docs/rum.md]
+maturity:
+  score: 2
+  assessed: "2026-11-23"
+  left:
+    - recordings are on by default (RUM_REPLAY); the edition's Limits may turn them off per organization
+    - no Go test file targets the replay and share handlers directly
+migration_step: 1

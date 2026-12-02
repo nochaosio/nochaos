@@ -1,0 +1,29 @@
+name: Compose
+
+# Every compose file of the repository must load, checked when one changes.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['**/*compose*.yml', '**/*compose*.yaml', '.github/scripts/compose-check.sh', '.github/workflows/check-compose.yml']
+  push:
+    branches: [main]
+    paths: ['**/*compose*.yml', '**/*compose*.yaml', '.github/scripts/compose-check.sh', '.github/workflows/check-compose.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: compose-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/compose-check.sh
+

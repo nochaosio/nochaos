@@ -1,0 +1,47 @@
+apiVersion: nochaos.io/plugin/v1
+id: rum
+name: Web vitals
+version: 0.1.0
+summary: 'Real user monitoring: Web Vitals, pages, errors and sessions of your frontend.'
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+flag:
+    default: true
+api:
+    - method: GET
+      path: /api/rum/attributes
+      access: read
+    - method: GET
+      path: /api/rum/overview
+      access: read
+    - method: GET
+      path: /api/rum/pages
+      access: read
+    - method: GET
+      path: /api/rum/top
+      access: read
+    - method: GET
+      path: /api/rum/vitals
+      access: read
+    - method: GET
+      path: /api/sessions
+      access: read
+    - method: GET
+      path: /api/sessions/{id}
+      access: read
+ui:
+    nav:
+        - group: frontend
+          path: /rum
+          label: Web vitals
+        - group: frontend
+          path: /sessions
+          label: Session replay
+alertKinds:
+    - rum
+mcpTools:
+    - get_frontend_overview
+    - search_sessions
+tools:
+    - postgresql

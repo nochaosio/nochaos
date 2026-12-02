@@ -1,0 +1,51 @@
+id: mcp
+name: MCP server
+summary: A Model Context Protocol server so AI clients can read the account, with scoped keys and an audit log.
+flag_default: false
+menu:
+  - {group: "Settings, Organization", label: AI / MCP, path: /ai}
+portal:
+  - apps/portal/src/pages/AiMcp.jsx
+  - apps/portal/src/lib/mcp.js
+backend:
+  - apps/services/internal/mcp
+  - apps/services/internal/api/mcp.go
+  - apps/services/internal/api/mcp_guard.go
+  - apps/services/internal/api/mcp_routes.go
+  - apps/services/internal/store/mcp.go
+  - apps/services/internal/tokens
+  - apps/services/plugins/mcp/plugin.yaml
+binaries:
+  - apps/services/cmd/mcp
+  - apps/services/cmd/api
+jobs: [audit-prune]
+flink_jobs: []
+storage:
+  postgres_tables: [mcp_tokens, mcp_audit]
+  stores: [redis]
+tools: [flagd, redis, postgresql]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/mcp/server_test.go
+    - apps/services/internal/api/mcp_test.go
+    - apps/services/internal/api/mcp_guard_test.go
+    - apps/services/internal/api/mcp_integration_test.go
+    - apps/services/internal/api/mcp_scope_integration_test.go
+    - apps/services/internal/tokens/tokens_test.go
+    - apps/services/internal/features/features_test.go
+    - apps/portal/src/lib/mcp.test.js
+    - apps/portal/src/pages/AiMcp.test.jsx
+  e2e:
+    - e2e/suites/mcp
+docs:
+  internal: docs/modules/mcp.md
+  topic: [docs/mcp.md]
+maturity:
+  score: 5
+  assessed: "2026-11-23"
+  left:
+    - no open gap listed in docs/maturity.md
+    - rate limit fails open when Redis is unavailable (seen in code)
+    - guard lives in the internal/api session middleware
+migration_step: 1

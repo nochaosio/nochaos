@@ -1,0 +1,39 @@
+id: templates
+name: Dashboard templates
+summary: A gallery of ready-made dashboards plus dashboard variables, JSON import and export, and TV mode.
+flag_default: false
+menu:
+  - {group: Dashboards, label: Templates, path: /dashboard-templates}
+portal:
+  - apps/portal/src/pages/DashboardTemplates.jsx
+  - apps/portal/src/components/DashboardVars.jsx
+  - apps/portal/src/lib/gaps.js
+backend:
+  - apps/services/internal/api/gap_templates.go
+  - apps/services/internal/api/gap_templates_gallery.go
+  - apps/services/plugins/templates/plugin.yaml
+binaries: [apps/services/cmd/api]
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [dashboards]
+  stores: [victoriametrics, victorialogs, victoriatraces, clickhouse]
+tools: [postgresql]
+depends_on: [dashboards]
+tests:
+  unit:
+    - apps/services/internal/api/gap_test.go
+    - apps/services/internal/api/gap_integration_test.go
+    - apps/portal/src/lib/gaps.test.js
+  e2e: []
+docs:
+  internal: docs/modules/templates.md
+  topic: [docs/gaps.md, docs/dashboards.md, docs/modules.md]
+maturity:
+  score: null
+  assessed: null
+  left:
+    - no end-to-end suite under e2e/suites
+    - shares gap_templates.go and templatesRoutes with the analytics module
+    - no table of its own, writes into dashboards
+migration_step: 1

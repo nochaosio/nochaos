@@ -1,0 +1,57 @@
+id: logs
+name: Logs
+summary: Log explorer (LogsQL over the tenant's VictoriaLogs) and log patterns mined from the stream by a Flink job.
+flag_default: true
+menu:
+  - {group: Explore, label: Logs, path: /logs}
+  - {group: Explore, label: Log patterns, path: /log-patterns}
+portal:
+  - apps/portal/src/pages/Embedded.jsx
+  - apps/portal/src/pages/LogPatterns.jsx
+  - apps/portal/src/components/NativeExplore.jsx
+  - apps/portal/src/components/QueryInput.jsx
+  - apps/portal/src/lib/explore.js
+  - apps/portal/src/lib/logpatterns.js
+  - apps/portal/src/lib/autocomplete.js
+backend:
+  - apps/services/internal/api/telemetry_query.go
+  - apps/services/internal/api/analytics_logpatterns.go
+  - apps/services/internal/api/telemetry_routes.go
+  - apps/services/internal/api/analytics_routes.go
+  - apps/services/internal/api/retention.go
+  - apps/services/internal/router
+  - apps/services/plugins/logs/plugin.yaml
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/tenant-router
+  - apps/services/cmd/authz
+jobs: [retention]
+flink_jobs: [log-patterns]
+storage:
+  postgres_tables: [log_patterns, log_pattern_minutes, log_pattern_events]
+  stores: [victorialogs, kafka]
+tools: [victorialogs, opentelemetry-collector, kafka, flink, grafana]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/telemetry_query_test.go
+    - apps/services/internal/api/analytics_logpatterns_test.go
+    - apps/services/internal/api/analytics_logpatterns_integration_test.go
+    - apps/portal/src/lib/logpatterns.test.js
+    - apps/portal/src/lib/explore.test.js
+    - apps/portal/src/lib/explore-native.test.js
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/logpatterns
+  e2e:
+    - e2e/suites/logs
+docs:
+  internal: docs/modules/logs.md
+  topic: [docs/architecture.md, docs/modules.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - "Log patterns (3): bare 404 page, no freshness signal without Flink"
+    - "Log explorer native and Grafana scored 4; score here is the lowest of the three features"
+    - "Live tail re-runs the query every 5 s, no streaming (seen in code)"
+    - "GET /api/query/logs has no absolute from/to window (seen in code)"
+migration_step: 1

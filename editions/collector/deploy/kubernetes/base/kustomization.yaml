@@ -1,0 +1,17 @@
+# Profile basic: collector, VictoriaMetrics, VictoriaLogs, VictoriaTraces and
+# Grafana. The overlays add the configuration and the other profiles.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: nochaos
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - collector.yaml
+  - victoriametrics.yaml
+  - victorialogs.yaml
+  - victoriatraces.yaml
+  - grafana.yaml

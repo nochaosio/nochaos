@@ -1,0 +1,11 @@
+# Instrumentation EXATAMENTE como o portal mostra (/setup?method=k8s, passo 2).
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata: { name: nochaos }
+spec:
+  exporter: { endpoint: https://ingest.nochaos.io }
+  env:
+    - name: OTEL_EXPORTER_OTLP_HEADERS
+      valueFrom: { secretKeyRef: { name: nochaos, key: OTEL_EXPORTER_OTLP_HEADERS } }
+  propagators: [tracecontext, baggage]
+  sampler: { type: parentbased_always_on }   # every trace; the operator warns when it is left unset

@@ -1,0 +1,52 @@
+id: slo
+name: SLOs
+summary: Service level objectives with error budgets and multiwindow burn-rate alerts, computed over per-minute SLI rollups.
+flag_default: true
+menu:
+  - {group: Reliability, label: SLOs, path: /slos}
+portal:
+  - apps/portal/src/pages/Slos.jsx
+  - apps/portal/src/components/SloChart.jsx
+  - apps/portal/src/lib/slos.js
+backend:
+  - apps/services/internal/api/analytics_slos.go
+  - apps/services/internal/api/slo_eval.go
+  - apps/services/internal/api/slo_alerts.go
+  - apps/services/internal/api/analytics_routes.go
+  - apps/services/plugins/slo/plugin.yaml
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/slo
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/alerter
+jobs: [retention]
+flink_jobs: [trace-analytics]
+storage:
+  postgres_tables: [slos, slo_sli_minute]
+  stores: [kafka]
+tools: [flink, kafka, postgresql, victoriametrics]
+depends_on: [apm]
+tests:
+  unit:
+    - apps/services/internal/api/slo_eval_test.go
+    - apps/services/internal/api/slo_alerts_test.go
+    - apps/services/internal/api/slo_alerts_integration_test.go
+    - apps/services/internal/api/analytics_slos_integration_test.go
+    - apps/portal/src/lib/slos.test.js
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/slo/SliTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/slo/SliAdmissionTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/slo/SliAggregatorTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/slo/SloIndicatorsTest.java
+  e2e:
+    - e2e/suites/slo
+docs:
+  internal: docs/modules/slo.md
+  topic: []
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - No open item in docs/maturity.md
+    - SLOs go to no data when the shared trace-analytics Flink job stops (seen in code)
+    - Only availability and latency SLIs over server and consumer spans (seen in code)
+    - Manifest lists victoriametrics but the code reads PostgreSQL only (seen in code)
+migration_step: 1

@@ -1,0 +1,11 @@
+# Profile intermediate: API keys on ingestion, APM, AI cost, HTTP checks and
+# alerting with vmalert and Alertmanager.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - vmalert.yaml
+  - alertmanager.yaml
+
+patches:
+  - path: collector-patch.yaml

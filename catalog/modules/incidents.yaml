@@ -1,0 +1,39 @@
+id: incidents
+name: Incidents
+summary: Incident management with severity, status, commander, timeline, linked alerts and services.
+flag_default: false
+menu:
+  - {group: Respond, label: Incidents, path: /incidents}
+portal:
+  - apps/portal/src/pages/Incidents.jsx
+  - apps/portal/src/lib/gaps.js
+backend:
+  - apps/services/internal/api/gap_incidents.go
+  - apps/services/plugins/incidents/plugin.yaml
+binaries:
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [incidents, incident_events]
+  stores: []
+tools: [postgresql]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/gap_test.go
+    - apps/services/internal/api/gap_integration_test.go
+    - apps/portal/src/lib/gaps.test.js
+  e2e: []
+docs:
+  internal: docs/modules/incidents.md
+  topic: [docs/gaps.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - No "declare incident" from an alert
+    - No notification on declare or status change (seen in code)
+    - No dedicated e2e suite (seen in code)
+    - Not a configuration-as-code kind, no MCP tool
+migration_step: 1

@@ -1,0 +1,25 @@
+# The classic "I already have Prometheus targets" setup: the collector's
+# prometheus receiver scrapes them and exports OTLP/HTTP to nochaos.
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: ${env:SVC}-app
+          scrape_interval: 10s
+          static_configs: [{ targets: ["app:9110"] }]
+        - job_name: ${env:SVC}-node
+          scrape_interval: 10s
+          static_configs: [{ targets: ["node-exporter:9100"] }]
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: node_(memory_MemTotal_bytes|cpu_seconds_total|filesystem_size_bytes|load1|uname_info|boot_time_seconds)
+              action: keep
+processors:
+  batch: { timeout: 5s }
+exporters:
+  otlphttp:
+    endpoint: ${env:OOP_INGEST}
+    headers: { Authorization: "Bearer ${env:OOP_KEY}" }
+service:
+  pipelines:
+    metrics: { receivers: [prometheus], processors: [batch], exporters: [otlphttp] }

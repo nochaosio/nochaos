@@ -1,0 +1,6 @@
+# Run a second, fully isolated instance while the main UI remains available.
+# docker compose -p nochaos-flow-validation -f compose.yaml -f overrides/validation.yaml up -d --build
+services:
+  gateway:
+    ports: !override
+      - '127.0.0.1:18788:8080'

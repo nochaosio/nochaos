@@ -1,0 +1,47 @@
+groups:
+  - name: pipeline
+    rules:
+      - alert: CollectorExportFailing
+        expr: |
+          sum by (exporter) (
+            rate(otelcol_exporter_send_failed_spans_total[5m])
+            or rate(otelcol_exporter_send_failed_metric_points_total[5m])
+            or rate(otelcol_exporter_send_failed_log_records_total[5m])
+          ) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Collector exporter {{ $labels.exporter }} is failing to send data"
+          description: Data is being dropped after retries. Check that the store behind the exporter is up and has free disk.
+
+      - alert: CollectorRefusingData
+        expr: |
+          sum by (receiver) (
+            rate(otelcol_receiver_refused_spans_total[5m])
+            or rate(otelcol_receiver_refused_metric_points_total[5m])
+            or rate(otelcol_receiver_refused_log_records_total[5m])
+          ) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Collector receiver {{ $labels.receiver }} is refusing data"
+          description: Usually the memory limiter under pressure. Give the collector more memory or add replicas.
+
+      - alert: CollectorQueueAlmostFull
+        expr: max by (exporter) (otelcol_exporter_queue_size / otelcol_exporter_queue_capacity) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sending queue of {{ $labels.exporter }} is {{ $value | humanizePercentage }} full"
+
+      - alert: KafkaConsumerLagging
+        expr: sum by (topic) (otelcol_kafka_receiver_offset_lag_ratio) > 100000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Consumers are {{ $value }} records behind on {{ $labels.topic }}"
+          description: Telemetry is safe in Kafka but reaches the stores late. Add consumer replicas, up to the number of partitions.

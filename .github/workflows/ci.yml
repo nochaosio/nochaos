@@ -1,0 +1,68 @@
+name: CI
+
+# Nothing vulnerable, secret or misconfigured may slip in (every push).
+# Compose files and POCs: pocs.yml. Tests, images and deploy: delivery.yml.
+# Self-hosted runners (label "proxmox", ARC in nochaosio/proxmox).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Static analysis for security bugs; accepted findings are listed, with the
+  # reason, in .semgrepignore.
+  static-analysis:
+    runs-on: proxmox
+    permissions:
+      contents: read
+    container:
+      # Pinned by digest; bump the tag and digest together.
+      image: semgrep/semgrep:1.183.0@sha256:2e45517a85e13a9cca14a2a00df6bb48affd66b8ebfae1b0991cd57578362fb0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: semgrep scan --config p/default --severity ERROR --metrics off --error
+
+  scan-source:
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          # Accepted findings, each with its reason.
+          trivyignores: .trivyignore.yaml
+      - name: actionlint
+        run: docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
+  # A part whose code changed since the last release must have a new version
+  # (docs/versioning.md).
+  versions:
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install -q --user pyyaml
+      - run: python3 scripts/versions.py check

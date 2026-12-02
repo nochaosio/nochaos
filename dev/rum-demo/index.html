@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nochaos demo site</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; padding: 32px; max-width: 720px; }
+  button { padding: 10px 16px; margin: 6px 6px 6px 0; font-size: 15px; cursor: pointer; }
+  #log { margin-top: 24px; padding: 12px; background: #f3f3f3; min-height: 80px; font-family: monospace; white-space: pre-wrap; }
+  .dead { opacity: .6; }
+</style>
+<script src="__OOP_APP__/sdk/nochaos.js"></script>
+<script>
+  var recorder = Nochaos.init({
+    endpoint: '__OOP_INGEST__',
+    apiKey: '__OOP_API_KEY__',
+    privacy: 'balanced',
+    attributes: { release: 'demo-1' },
+  });
+</script>
+</head>
+<body>
+  <h1>Nochaos demo site</h1>
+  <p>Everything you do here is recorded. Open <a href="__OOP_APP__/sessions" target="_blank">Sessions</a> in the portal after ~15 seconds.</p>
+  <form onsubmit="event.preventDefault(); log('form submitted (inputs are masked in the replay)')">
+    <input placeholder="Type something private" /> <button>Submit</button>
+  </form>
+  <p>
+    <button onclick="log('clicked ' + new Date().toLocaleTimeString())">Normal click</button>
+    <button class="dead">Dead button (does nothing)</button>
+    <button onclick="console.error('Demo console error'); log('console.error sent')">Console error</button>
+    <button onclick="fetch('/missing.json').then(r => log('fetch ' + r.status))">Failed request (404)</button>
+    <button onclick="setTimeout(function(){ throw new Error('Demo uncaught exception') }); log('uncaught exception thrown')">JS exception</button>
+    <button onclick="recorder.identify({ id: 'u-42', email: 'demo@example.com' }); log('identified as demo@example.com')">Identify</button>
+    <button onclick="location.href = '#/checkout'; document.title = 'Checkout'; log('navigated to #/checkout')">Navigate</button>
+  </p>
+  <p>Rage click: click the dead button 4+ times quickly.</p>
+  <div id="log"></div>
+  <script>
+    function log(m) { document.getElementById('log').textContent += m + '\n'; }
+  </script>
+</body>
+</html>

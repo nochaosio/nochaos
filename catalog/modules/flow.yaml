@@ -1,0 +1,46 @@
+id: flow
+name: Telemetry flow
+summary: A shared lab, proxied at /flow-lab/, to capture a slice of a synthetic telemetry stream and run Flink SQL on it.
+flag_default: false
+menu:
+  - {group: Explore, label: Telemetry flow, path: /flow}
+portal:
+  - apps/portal/src/pages/Embedded.jsx
+  - apps/portal/src/lib/flow.js
+  - apps/portal/src/lib/flowTheme.js
+backend:
+  - apps/services/internal/api/telemetry_proxy.go
+  - apps/services/internal/api/telemetry_routes.go
+  - apps/services/plugins/flow/plugin.yaml
+  - apps/flow
+binaries:
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: []
+  stores: [kafka]
+tools: [kafka, flink, nginx]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/flow_proxy_test.go
+    - apps/services/internal/api/flow_infra_test.go
+    - apps/portal/src/lib/flow.test.js
+    - apps/portal/src/lib/flowTheme.test.js
+    - apps/flow/src/test/java/io/nochaos/flow
+    - apps/flow/tests
+  e2e:
+    - e2e/suites/flow
+docs:
+  internal: docs/modules/flow.md
+  topic: [docs/flow.md, docs/modules.md]
+maturity:
+  score: 1
+  assessed: "2026-11-23"
+  left:
+    - "The lab is a separate app; the page waits 30 s before saying it is unavailable"
+    - "Synthetic data only, not the account's telemetry"
+    - "One shared instance, no accounts or tenant isolation"
+    - "docs/flow.md and docs/modules.md are out of date on menu place and e2e suite (seen in code)"
+migration_step: 1

@@ -1,0 +1,3 @@
+# Labels of the org self-hosted runners (ARC in nochaosio/proxmox).
+self-hosted-runner:
+  labels: [proxmox]

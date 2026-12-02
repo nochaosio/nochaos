@@ -1,0 +1,37 @@
+# The stores of one account. scripts/dev.sh renders this chart and
+# dev/tenant_stack.py turns the workloads into the make dev Compose project.
+tenant: ""
+namespace: ""
+events:
+  enabled: true  # ClickHouse for events (docs/decisions.md D20)
+# VictoriaTraces memory limit. Its trace search keeps one entry per trace of
+# the searched window, capped at a fifth of -memory.allowedPercent=50 of this
+# limit (256Mi gave a 25MB cap a busy service exceeded within one minute),
+# and the service-graph task joins a minute of spans.
+tracesMemory: 512Mi
+metrics:
+  mode: single          # single (one VictoriaMetrics) or cluster (replicated vmstorage, docs/decisions.md D27)
+  storageNodes: 2       # cluster mode: vmstorage replicas
+  replicationFactor: 2  # cluster mode: copies of every sample
+  maxHourlySeries: 5000
+  maxDailySeries: 10000
+retention:
+  metrics: {days: 30, bytes: 6912000000}
+  traces: {days: 7, bytes: 10000000000}
+  logs: {days: 7, bytes: 20000000000}
+  events: {days: 7, bytes: 2000000000}
+
+publicURL: http://localhost:18080
+storageClass: standard
+
+images:
+  metrics: victoriametrics/victoria-metrics:v1.154.0
+  vmstorage: victoriametrics/vmstorage:v1.154.0-cluster
+  vminsert: victoriametrics/vminsert:v1.154.0-cluster
+  vmselect: victoriametrics/vmselect:v1.154.0-cluster
+  vmauth: victoriametrics/vmauth:v1.154.0
+  logs: victoriametrics/victoria-logs:v1.53.0
+  traces: victoriametrics/victoria-traces:v0.12.0
+  clickhouse: clickhouse/clickhouse-server:26.3.50.11-alpine
+  grafana: oop/grafana:dev
+  jaeger: oop/jaeger-ui:dev

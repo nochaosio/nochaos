@@ -1,0 +1,118 @@
+name: Deploy
+
+# deploy/ (how people install nochaos): the tools catalog (and that every
+# third-party tool runs the catalog's version across the repository), the Helm charts
+# (lint, render, ct install on kind) and the Compose stack's static checks.
+# On main, every chart whose version is not in GHCR yet is published to
+# oci://ghcr.io/nochaosio/charts. GitHub-hosted runners: kind needs a
+# Docker daemon of its own.
+on:
+  pull_request:
+    branches: [main]
+    paths: &paths
+      - 'deploy/**'
+      - '.github/workflows/deploy.yml'
+      # Pins of third-party tools that deploy/scripts/check.py compares with
+      # deploy/tools/catalog.yaml.
+      - 'dev/compose.yaml'
+      - 'dev/**/Dockerfile'
+      - 'infra/charts/tenant-stack/**'
+      - 'infra/images/*/Dockerfile'
+      - 'apps/flink-jobs/Dockerfile'
+      - 'apps/flow/Dockerfile.kafka'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v3.19.0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: {version: '${{ env.HELM_VERSION }}'}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: {python-version: '3.13'}
+      - run: python3 -m pip install -q pyyaml
+      - name: Tools catalog and TOOLS.md
+        run: python3 deploy/scripts/check.py
+      - name: One app version in deploy/
+        run: python3 scripts/versions.py app
+      # After the Python steps: it activates a virtualenv of its own (with
+      # PyYAML, without pip) for the rest of the job.
+      - uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
+      - name: Every chart linted and rendered with its ci/ values
+        run: deploy/scripts/check.sh
+      - name: ct lint
+        run: ct lint --config deploy/ci/ct.yaml --all
+      - name: Compose stack, static checks
+        run: deploy/compose/test.sh
+
+  install:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: {version: '${{ env.HELM_VERSION }}'}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: {python-version: '3.13'}
+      - uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+      - name: ct install
+        run: ct install --config deploy/ci/ct-install.yaml --all
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: install
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: {version: '${{ env.HELM_VERSION }}'}
+      - name: Push the chart versions GHCR does not have yet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY: oci://ghcr.io/${{ github.repository_owner }}/charts
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          out="$(mktemp -d)"
+          # Subcharts first: the umbrella chart packs them from file://.
+          helm dependency build deploy/helm/nochaos >/dev/null
+          for chart in deploy/helm/nochaos-platform deploy/helm/nochaos-stores deploy/helm/nochaos-stream deploy/helm/nochaos; do
+            name="$(basename "$chart")"
+            version="$(sed -n 's/^version: *//p' "$chart/Chart.yaml")"
+            if helm show chart "$REGISTRY/$name" --version "$version" >/dev/null 2>&1; then
+              echo "have $name $version"
+              continue
+            fi
+            helm package "$chart" -d "$out" >/dev/null
+            helm push "$out/$name-$version.tgz" "$REGISTRY"
+            echo "pushed $name $version"
+          done

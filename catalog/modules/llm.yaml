@@ -1,0 +1,47 @@
+id: llm
+name: AI observability
+summary: Cost, tokens, latency and agent runs of LLM calls read from GenAI spans, with prices and a budget.
+flag_default: false
+menu:
+  - {group: AI observability, label: LLM overview, path: /llm}
+  - {group: AI observability, label: Agent runs, path: /llm-runs}
+  - {group: AI observability, label: Prices and budget, path: /llm-prices}
+portal:
+  - apps/portal/src/pages/LlmOverview.jsx
+  - apps/portal/src/pages/LlmRuns.jsx
+  - apps/portal/src/pages/LlmPrices.jsx
+  - apps/portal/src/lib/llm.js
+backend:
+  - apps/services/internal/api/llm.go
+  - apps/services/internal/api/llm_routes.go
+  - apps/services/internal/llm
+  - apps/services/plugins/llm/plugin.yaml
+  - apps/services/internal/loadgen/llm.go
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/alerter
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [llm_prices, llm_settings]
+  stores: [victoriatraces]
+tools: [victoriatraces, postgresql]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/llm/llm_test.go
+    - apps/services/internal/llm/store_integration_test.go
+    - apps/services/internal/alerts/eval_test.go
+    - apps/portal/src/lib/llm.test.js
+  e2e: []
+docs:
+  internal: docs/modules/llm.md
+  topic: [docs/llm.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - LLM prices are not a configuration-as-code kind
+    - no e2e suite and no handler tests for the API routes
+    - handlers in internal/api, alerter imports internal/llm directly
+migration_step: 1

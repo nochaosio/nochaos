@@ -1,0 +1,139 @@
+# Polyglot test topology (see README.md there).
+# Joins the make dev network and sends everything to the platform's public
+# ingest endpoint (edge:4318) with the "testing" environment's API key:
+#   OOP_TOKEN=... docker compose -f compose.yaml -p tp up -d --build
+#
+#   traffic -> py-gateway (Python, zero-code agent) -> node-orders (Node, zero-code)
+#           -> java-inventory (Java agent) -> go-pricing (Go, manual SDK, via tp-agent)
+#   backends: tp-postgres, tp-redis, tp-kafka, tp-rabbitmq, tp-mongo
+#   messaging: py-gateway -RabbitMQ-> py-worker (Python, manual SDK) <-Kafka- node-orders
+#   eBPF: ebpf-go -> ebpf-py, no instrumentation at all, observed by OBI
+name: tp
+
+x-otel: &otel
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://edge:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer%20${OOP_TOKEN:?set OOP_TOKEN}"
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  # The JS SDK refuses an interval shorter than the export timeout (30 s by
+  # default) and then silently creates no metrics reader.
+  OTEL_METRIC_EXPORT_TIMEOUT: "10000"
+
+networks:
+  default:
+    name: oop-dev_default
+    external: true
+
+services:
+  # ------------------------------------------------------------- backends
+  tp-postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: tp, POSTGRES_PASSWORD: tp, POSTGRES_DB: shop}
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U tp -d shop"], interval: 3s, retries: 30}
+  tp-redis:
+    image: redis:8-alpine
+  tp-mongo:
+    image: mongo:8.0
+  tp-rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    healthcheck: {test: [CMD, rabbitmq-diagnostics, -q, ping], interval: 5s, retries: 30}
+  tp-kafka:
+    image: apache/kafka:4.3.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://tp-kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@tp-kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck: {test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"], interval: 5s, retries: 40}
+
+  # ------------------------------------------------------------------ apps
+  py-gateway:
+    build: py-gateway
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: py-gateway
+      OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tp
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+      ORDERS_URL: http://node-orders:3000
+      REDIS_HOST: tp-redis
+      RABBIT_HOST: tp-rabbitmq
+      EXTERNAL_URL: http://portal:8080/
+    depends_on: {tp-rabbitmq: {condition: service_healthy}, node-orders: {condition: service_started}, tp-redis: {condition: service_started}}
+  node-orders:
+    build: node-orders
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: node-orders
+      OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tp
+      OTEL_NODE_RESOURCE_DETECTORS: env,host,os,process
+      OTEL_METRICS_EXPORTER: otlp
+      DATABASE_URL: postgres://tp:tp@tp-postgres:5432/shop
+      KAFKA_BROKERS: tp-kafka:9092
+      INVENTORY_URL: http://java-inventory:8080
+    depends_on: {tp-postgres: {condition: service_healthy}, tp-kafka: {condition: service_healthy}}
+  java-inventory:
+    build: java-inventory
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: java-inventory
+      OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tp
+      SPRING_DATASOURCE_URL: jdbc:postgresql://tp-postgres:5432/shop
+      SPRING_DATA_REDIS_HOST: tp-redis
+      PRICING_URL: http://go-pricing:8080
+    depends_on: {tp-postgres: {condition: service_healthy}}
+  go-pricing:
+    build: go-pricing
+    environment:
+      OTEL_SERVICE_NAME: go-pricing
+      OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tp
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tp-agent:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      REDIS_ADDR: tp-redis:6379
+    depends_on: [tp-agent, tp-redis]
+  tp-agent:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    command: [--config=/etc/otelcol/agent.yaml]
+    volumes: [{type: bind, source: ./collector/agent.yaml, target: /etc/otelcol/agent.yaml, read_only: true}]
+    environment: {OOP_TOKEN: "${OOP_TOKEN}"}
+  py-worker:
+    build: py-worker
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: py-worker
+      OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tp
+      MONGO_URL: mongodb://tp-mongo:27017
+      KAFKA_BROKERS: tp-kafka:9092
+      RABBIT_HOST: tp-rabbitmq
+    depends_on: {tp-rabbitmq: {condition: service_healthy}, tp-kafka: {condition: service_healthy}, tp-mongo: {condition: service_started}}
+
+  # ------------------------------------------------------------------ eBPF
+  ebpf-go:
+    build: ebpf-go
+    environment: {OTEL_SERVICE_NAME: ebpf-go, UPSTREAM: "http://ebpf-py:9102"}
+  ebpf-py:
+    build: ebpf-py
+    environment: {OTEL_SERVICE_NAME: ebpf-py}
+  obi:
+    image: docker.io/otel/ebpf-instrument:main
+    command: [--config=/etc/obi/obi.yaml]
+    privileged: true
+    pid: host
+    volumes: [{type: bind, source: ./collector/obi.yaml, target: /etc/obi/obi.yaml, read_only: true}]
+    environment:
+      OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer%20${OOP_TOKEN}"
+    depends_on: [ebpf-go, ebpf-py]
+
+  traffic:
+    build: traffic
+    environment: {RPS: "4"}
+    depends_on: [py-gateway, ebpf-go]

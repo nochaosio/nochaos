@@ -1,0 +1,30 @@
+apiVersion: nochaos.io/plugin/v1
+id: deployments
+name: Deployments
+version: 0.1.0
+summary: New versions of a service and whether each one made it better or worse.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - stream-aggregation
+    plugins:
+        - apm
+api:
+    - method: GET
+      path: /api/deployments
+      access: read
+    - method: GET
+      path: /api/deployments/{id}
+      access: read
+ui:
+    nav:
+        - group: apm
+          path: /deployments
+          label: Deployments
+mcpTools:
+    - get_deployment
+    - list_deployments
+tools:
+    - flink
+    - postgresql

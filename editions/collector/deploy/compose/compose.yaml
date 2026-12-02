@@ -1,0 +1,166 @@
+# nochaos on one host. Pick the profile in .env (COMPOSE_PROFILES);
+# docs/profiles.md describes what each one runs.
+name: nochaos
+
+x-collector: &collector
+  image: ${OMA_COLLECTOR_IMAGE:-ghcr.io/nochaosio/nochaos/otelcol-oma:0.1.0}
+  restart: unless-stopped
+  environment:
+    KAFKA_BROKERS: kafka:9092
+  volumes:
+    - ../config/collector:/etc/otelcol-oma:ro
+    - ../config/apikeys:/etc/nochaos:ro
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:13133/"]
+    interval: 10s
+    retries: 6
+
+services:
+  collector:
+    <<: *collector
+    build:
+      context: ../..
+      dockerfile: distributions/otelcol-oma/Dockerfile
+    command: ["--config=/etc/otelcol-oma/${COMPOSE_PROFILES:-basic}.yaml"]
+    ports:
+      - ${OMA_BIND:-127.0.0.1}:${OMA_OTLP_GRPC_PORT:-4317}:4317
+      - ${OMA_BIND:-127.0.0.1}:${OMA_OTLP_HTTP_PORT:-4318}:4318
+    depends_on:
+      victoriametrics: {condition: service_healthy}
+      victorialogs: {condition: service_started}
+      victoriatraces: {condition: service_started}
+      kafka-topics: {condition: service_completed_successfully, required: false}
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.156.0
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/data
+      - -retentionPeriod=${RETENTION_METRICS:-30d}
+      - -opentelemetry.usePrometheusNaming
+      - -promscrape.config=/etc/victoriametrics/scrape.yaml
+      - -selfScrapeInterval=30s
+    volumes:
+      - victoriametrics:/data
+      - ../config/victoriametrics:/etc/victoriametrics:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:8428/health"]
+      interval: 5s
+      retries: 12
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.54.0
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/data
+      - -retentionPeriod=${RETENTION_LOGS:-15d}
+    # Distroless image without a shell: the collector retries until it is up.
+    volumes: [victorialogs:/data]
+
+  victoriatraces:
+    image: victoriametrics/victoria-traces:v0.13.0
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/data
+      - -retentionPeriod=${RETENTION_TRACES:-7d}
+    volumes: [victoriatraces:/data]
+
+  grafana:
+    image: grafana/grafana:13.3.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource@0.34.0
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/overview.json
+    ports:
+      - ${OMA_BIND:-127.0.0.1}:${OMA_GRAFANA_PORT:-3000}:3000
+    volumes:
+      - grafana:/var/lib/grafana
+      - ../config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      retries: 24
+
+  vmalert:
+    image: victoriametrics/vmalert:v1.156.0
+    profiles: [intermediate, professional]
+    restart: unless-stopped
+    command:
+      - -rule=/etc/vmalert/*.yaml
+      - -datasource.url=http://victoriametrics:8428
+      - -remoteRead.url=http://victoriametrics:8428
+      - -remoteWrite.url=http://victoriametrics:8428
+      - -notifier.url=http://alertmanager:9093
+      - -evaluationInterval=30s
+    volumes:
+      - ../config/vmalert:/etc/vmalert:ro
+    depends_on:
+      victoriametrics: {condition: service_healthy}
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.0
+    profiles: [intermediate, professional]
+    restart: unless-stopped
+    command: [--config.file=/etc/alertmanager/alertmanager.yaml, --storage.path=/data]
+    volumes:
+      - ../config/alertmanager:/etc/alertmanager:ro
+      - alertmanager:/data
+
+  kafka:
+    image: apache/kafka:4.4.0
+    profiles: [professional]
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_MESSAGE_MAX_BYTES: 8388608
+    volumes: [kafka:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1"]
+      interval: 5s
+      retries: 24
+
+  kafka-topics:
+    image: apache/kafka:4.4.0
+    profiles: [professional]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for t in otlp_spans otlp_metrics otlp_logs; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$t --partitions 6
+        done
+    depends_on:
+      kafka: {condition: service_healthy}
+
+  collector-consumer:
+    <<: *collector
+    profiles: [professional]
+    command: ["--config=/etc/otelcol-oma/professional-consumer.yaml"]
+    deploy:
+      replicas: 2
+    depends_on:
+      kafka-topics: {condition: service_completed_successfully}
+      victoriametrics: {condition: service_healthy}
+      victorialogs: {condition: service_started}
+      victoriatraces: {condition: service_started}
+
+volumes:
+  victoriametrics:
+  victorialogs:
+  victoriatraces:
+  grafana:
+  alertmanager:
+  kafka:

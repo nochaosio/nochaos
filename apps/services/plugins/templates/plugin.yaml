@@ -1,0 +1,31 @@
+apiVersion: nochaos.io/plugin/v1
+id: templates
+name: Dashboard templates
+version: 0.1.0
+summary: A gallery of ready dashboards, variables, JSON import and export, TV mode.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+api:
+    - method: GET
+      path: /api/dashboard-tools/export/{id}
+      access: read
+    - method: GET
+      path: /api/dashboard-tools/templates
+      access: read
+    - method: POST
+      path: /api/dashboard-tools/import
+      access: write
+    - method: POST
+      path: /api/dashboard-tools/templates/{id}/install
+      access: write
+    - method: POST
+      path: /api/dashboard-tools/variable-values
+      access: read
+ui:
+    nav:
+        - group: dashboards
+          path: /dashboard-templates
+          label: Templates
+tools:
+    - postgresql

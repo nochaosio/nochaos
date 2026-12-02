@@ -1,0 +1,82 @@
+apiVersion: nochaos.io/plugin/v1
+id: alerts
+name: Alerts
+version: 0.1.0
+summary: Alert rules over traces, metrics, logs and events, heartbeats and notifications.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+flag:
+    default: true
+api:
+    - method: DELETE
+      path: /api/alerts/{id}
+      access: write
+    - method: DELETE
+      path: /api/alerts/{id}/mute
+      access: write
+    - method: DELETE
+      path: /api/notification-channels/{id}
+      access: admin
+    - method: GET
+      path: /api/alerts
+      access: read
+    - method: GET
+      path: /api/alerts/history
+      access: read
+    - method: GET
+      path: /api/alerts/summary
+      access: read
+    - method: GET
+      path: /api/alerts/{id}
+      access: read
+    - method: GET
+      path: /api/alerts/{id}/history
+      access: read
+    - method: GET
+      path: /api/heartbeats
+      access: read
+    - method: GET
+      path: /api/notification-channels
+      access: read
+    - method: POST
+      path: /api/alerts
+      access: write
+    - method: POST
+      path: /api/alerts/preview
+      access: read
+    - method: POST
+      path: /api/alerts/{id}/mute
+      access: write
+    - method: POST
+      path: /api/notification-channels
+      access: admin
+    - method: POST
+      path: /api/notification-channels/{id}/test
+      access: admin
+    - method: PUT
+      path: /api/alerts/{id}
+      access: write
+    - method: PUT
+      path: /api/notification-channels/{id}
+      access: admin
+ui:
+    nav:
+        - group: respond
+          path: /alerts
+          label: Alerts
+        - group: reliability
+          path: /heartbeats
+          label: Heartbeats
+configKinds:
+    - AlertRule
+    - Heartbeat
+    - NotificationChannel
+alertKinds:
+    - heartbeat
+mcpTools:
+    - get_alert_history
+    - get_alert_summary
+    - list_alerts
+tools:
+    - postgresql

@@ -1,0 +1,16 @@
+[package]
+name = "qa-rust"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.8.9"
+tokio = { version = "1.54", features = ["full"] }
+reqwest = { version = "0.13", default-features = false }
+opentelemetry = "0.33.1"
+opentelemetry_sdk = "0.33.1"
+opentelemetry-otlp = { version = "0.33.1", features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace", "metrics", "logs"] }
+opentelemetry-http = "0.33.1"
+opentelemetry-appender-tracing = "0.33.1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "registry"] }

@@ -1,0 +1,117 @@
+id: platform
+name: Platform
+summary: The backbone, covering sign-in, accounts, roles and access profiles, feature flags, configuration as code, audit, API keys, environments, the plugin host and the job runner.
+flag_default: none
+menu: []
+portal:
+  - apps/portal/src/pages/Auth.jsx
+  - apps/portal/src/pages/Setup.jsx
+  - apps/portal/src/pages/Environments.jsx
+  - apps/portal/src/pages/ApiKeys.jsx
+  - apps/portal/src/pages/Members.jsx
+  - apps/portal/src/pages/AuditLog.jsx
+  - apps/portal/src/pages/ConfigAsCode.jsx
+  - apps/portal/src/pages/Security.jsx
+  - apps/portal/src/components/Shell.jsx
+  - apps/portal/src/components/AccessProfiles.jsx
+  - apps/portal/src/components/ViewAsCode.jsx
+  - apps/portal/src/lib/features.js
+  - apps/portal/src/lib/roles.js
+  - apps/portal/src/lib/profiles.js
+  - apps/portal/src/lib/session.js
+  - apps/portal/src/lib/configcode.js
+  - apps/portal/src/lib/audit.js
+  - apps/portal/src/lib/nav.js
+  - apps/portal/src/lib/context.jsx
+backend:
+  - apps/services/internal/api/auth.go
+  - apps/services/internal/api/auth_session.go
+  - apps/services/internal/api/auth_mfa.go
+  - apps/services/internal/api/auth_modules.go
+  - apps/services/internal/api/auth_routes.go
+  - apps/services/internal/api/account.go
+  - apps/services/internal/api/account_members.go
+  - apps/services/internal/api/account_health.go
+  - apps/services/internal/api/account_routes.go
+  - apps/services/internal/api/roles.go
+  - apps/services/internal/api/profiles.go
+  - apps/services/internal/api/config_code.go
+  - apps/services/internal/api/config_kinds.go
+  - apps/services/internal/api/config_keys.go
+  - apps/services/internal/api/config_routes.go
+  - apps/services/internal/api/audit.go
+  - apps/services/internal/api/plugins.go
+  - apps/services/internal/api/jobs.go
+  - apps/services/internal/api/jobs_runner.go
+  - apps/services/internal/api/routes.go
+  - apps/services/internal/api/server.go
+  - apps/services/internal/api/middleware.go
+  - apps/services/internal/features
+  - apps/services/internal/store
+  - apps/services/internal/db
+  - apps/services/internal/audit
+  - apps/services/internal/state
+  - apps/services/internal/tokens
+  - apps/services/internal/keys
+binaries: [apps/services/cmd/api, apps/services/cmd/authz]
+jobs: [activate, reconcile, tenant-gauges, audit-prune]
+flink_jobs: []
+storage:
+  postgres_tables: [users, tenants, memberships, invitations, environments, ingest_tokens, user_mfa, user_recovery_codes, access_profiles, audit_events, config_tokens, job_runs]
+  stores: [redis]
+tools: [postgresql, redis, flagd, envoy]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/auth_clientip_test.go
+    - apps/services/internal/api/auth_mfa_test.go
+    - apps/services/internal/api/auth_mfa_integration_test.go
+    - apps/services/internal/api/auth_modules_test.go
+    - apps/services/internal/api/auth_modules_matrix_test.go
+    - apps/services/internal/api/auth_token_limit_test.go
+    - apps/services/internal/api/account_members_test.go
+    - apps/services/internal/api/account_members_integration_test.go
+    - apps/services/internal/api/account_activate_integration_test.go
+    - apps/services/internal/api/account_health_test.go
+    - apps/services/internal/api/roles_test.go
+    - apps/services/internal/api/profiles_test.go
+    - apps/services/internal/api/config_code_test.go
+    - apps/services/internal/api/config_keys_test.go
+    - apps/services/internal/api/config_integration_test.go
+    - apps/services/internal/api/audit_test.go
+    - apps/services/internal/api/audit_integration_test.go
+    - apps/services/internal/api/plugins_test.go
+    - apps/services/internal/api/plugin_manifests_test.go
+    - apps/services/internal/api/jobs_runner_test.go
+    - apps/services/internal/api/routes_test.go
+    - apps/services/internal/features/features_test.go
+    - apps/services/internal/db/jobs_test.go
+    - apps/services/internal/db/jobs_integration_test.go
+    - apps/services/internal/audit/audit_test.go
+    - apps/services/internal/state/state_test.go
+    - apps/services/internal/tokens/tokens_test.go
+    - apps/portal/src/lib/features.test.js
+    - apps/portal/src/lib/modules.test.js
+    - apps/portal/src/lib/roles.test.js
+    - apps/portal/src/lib/profiles.test.js
+    - apps/portal/src/lib/session.test.js
+    - apps/portal/src/lib/configcode.test.js
+    - apps/portal/src/lib/audit.test.js
+    - apps/portal/src/pages/Members.test.jsx
+    - apps/portal/src/pages/AuditLog.test.jsx
+    - apps/portal/src/pages/Security.test.jsx
+  e2e:
+    - e2e/suites/settings/test.mjs
+docs:
+  internal: docs/modules/platform.md
+  topic: [docs/architecture.md, docs/security.md, docs/audit.md, docs/config-as-code.md, docs/modules.md, docs/plugins.md, docs/decisions.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - environments, privacy rules and LLM prices are not configuration kinds, no CLI
+    - per-session query limit is per API replica
+    - Grafana trusts the auth-proxy header behind a NetworkPolicy
+    - only one module goes through plugin.Host
+    - access profiles not assessed
+migration_step: 0

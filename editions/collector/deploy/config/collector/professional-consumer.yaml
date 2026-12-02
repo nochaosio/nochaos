@@ -1,0 +1,126 @@
+# Profile professional, consumer tier: reads Kafka, derives APM and AI cost
+# metrics and writes to the stores. Scale it with the topic partitions.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  kafka:
+    brokers: ["${env:KAFKA_BROKERS}"]
+    group_id: nochaos-consumer
+    # A new consumer group starts from the oldest record, so data produced
+    # before the first consumer joined is not skipped.
+    initial_offset: earliest
+    traces:
+      topics: [otlp_spans]
+      encoding: otlp_proto
+    metrics:
+      topics: [otlp_metrics]
+      encoding: otlp_proto
+    logs:
+      topics: [otlp_logs]
+      encoding: otlp_proto
+    message_marking:
+      after: true
+      on_error: false
+  http_check:
+    collection_interval: 30s
+    targets:
+      - endpoint: http://grafana:3000/api/health
+        method: GET
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  genaicost: {}
+  # The sum connector emits deltas; the stores expect cumulative series.
+  # Each replica keeps its own running totals, so it labels its series.
+  deltatocumulative: {}
+  # Emit one sample per series per interval. Bursts would otherwise produce
+  # several cumulative samples within the same millisecond, and the store
+  # keeps an arbitrary one of them.
+  interval:
+    interval: 30s
+  resource/instance:
+    attributes:
+      - key: collector.instance.id
+        value: ${env:HOSTNAME:-otelcol}
+        action: insert
+  batch:
+    send_batch_size: 8192
+    timeout: 2s
+
+connectors:
+  spanmetrics:
+    namespace: traces.span.metrics
+    histogram:
+      unit: ms
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2500ms, 5s, 10s]
+    dimensions:
+      - name: http.response.status_code
+    resource_metrics_key_attributes: [service.name, deployment.environment.name]
+    metrics_flush_interval: 30s
+    aggregation_cardinality_limit: 50000
+  servicegraph:
+    dimensions: [deployment.environment.name]
+    store:
+      ttl: 10s
+      max_items: 50000
+  # Keep a single attribute: sumconnector v0.165.1 adds the value once per
+  # configured attribute, so a second one would double every cost.
+  sum/genai:
+    spans:
+      gen_ai.client.cost:
+        source_attribute: gen_ai.usage.cost
+        conditions:
+          - span.attributes["gen_ai.usage.cost"] != nil
+        attributes:
+          - key: gen_ai.request.model
+            default_value: unknown
+
+exporters:
+  otlphttp/victoriametrics:
+    metrics_endpoint: http://victoriametrics:8428/opentelemetry/v1/metrics
+    sending_queue:
+      queue_size: 5000
+  otlphttp/victorialogs:
+    logs_endpoint: http://victorialogs:9428/insert/opentelemetry/v1/logs
+    sending_queue:
+      queue_size: 5000
+  otlphttp/victoriatraces:
+    traces_endpoint: http://victoriatraces:10428/insert/opentelemetry/v1/traces
+    sending_queue:
+      queue_size: 5000
+
+service:
+  extensions: [health_check]
+  telemetry:
+    metrics:
+      readers:
+        - periodic:
+            interval: 30000
+            exporter:
+              otlp:
+                protocol: http/protobuf
+                endpoint: http://victoriametrics:8428/opentelemetry/v1/metrics
+  pipelines:
+    traces:
+      receivers: [kafka]
+      processors: [memory_limiter, genaicost, batch]
+      exporters: [otlphttp/victoriatraces, spanmetrics, servicegraph, sum/genai]
+    metrics:
+      receivers: [kafka, http_check]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/victoriametrics]
+    metrics/derived:
+      receivers: [spanmetrics, servicegraph, sum/genai]
+      processors: [memory_limiter, resource/instance, deltatocumulative, interval, batch]
+      exporters: [otlphttp/victoriametrics]
+    logs:
+      receivers: [kafka]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/victorialogs]

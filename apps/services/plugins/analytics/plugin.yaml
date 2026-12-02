@@ -1,0 +1,23 @@
+apiVersion: nochaos.io/plugin/v1
+id: analytics
+name: Funnels
+version: 0.1.0
+summary: Funnels and event analytics over your business events.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - events-store
+    plugins:
+        - events
+api:
+    - method: POST
+      path: /api/funnels
+      access: read
+ui:
+    nav:
+        - group: explore
+          path: /funnels
+          label: Funnels
+tools:
+    - clickhouse

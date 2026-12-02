@@ -1,0 +1,24 @@
+# Host agent (Setup > Linux hosts): host metrics of the machine running the
+# stack, read through /hostfs, sent with the testing key as host tf-host-1.
+receivers:
+  hostmetrics:
+    collection_interval: 10s
+    root_path: /hostfs
+    scrapers:
+      cpu: {metrics: {system.cpu.utilization: {enabled: true}}}
+      memory: {metrics: {system.memory.utilization: {enabled: true}}}
+      filesystem: {metrics: {system.filesystem.utilization: {enabled: true}}, exclude_mount_points: {mount_points: [/run/media/.*], match_type: regexp}}
+      load: {}
+      network: {}
+      disk: {}
+processors:
+  resourcedetection: {detectors: [system], system: {hostname_sources: [os]}}
+  resource: {attributes: [{key: host.name, value: tf-host-1, action: upsert}]}
+  batch: {}
+exporters:
+  otlphttp/platform:
+    endpoint: http://edge:4318
+    headers: {Authorization: "Bearer ${env:OOP_TOKEN}"}
+service:
+  pipelines:
+    metrics: {receivers: [hostmetrics], processors: [resourcedetection, resource, batch], exporters: [otlphttp/platform]}

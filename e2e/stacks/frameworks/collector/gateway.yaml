@@ -1,0 +1,24 @@
+# Gateway collector ("app -> collector -> platform"): the apps export plain
+# OTLP without credentials; the collector holds the key, batches, retries and
+# forwards to the platform's public ingest. python-fastapi-gw uses it.
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+      http: {endpoint: 0.0.0.0:4318}
+processors:
+  memory_limiter: {check_interval: 1s, limit_mib: 200}
+  batch: {timeout: 2s, send_batch_size: 1024}
+  resource/gateway:
+    attributes: [{key: telemetry.gateway, value: tf-gateway, action: upsert}]
+exporters:
+  otlphttp/platform:
+    endpoint: http://edge:4318
+    headers: {Authorization: "Bearer ${env:OOP_TOKEN}"}
+    retry_on_failure: {enabled: true, max_elapsed_time: 5m}
+    sending_queue: {enabled: true, queue_size: 5000}
+service:
+  pipelines:
+    traces: {receivers: [otlp], processors: [memory_limiter, resource/gateway, batch], exporters: [otlphttp/platform]}
+    metrics: {receivers: [otlp], processors: [memory_limiter, resource/gateway, batch], exporters: [otlphttp/platform]}
+    logs: {receivers: [otlp], processors: [memory_limiter, resource/gateway, batch], exporters: [otlphttp/platform]}

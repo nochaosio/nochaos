@@ -1,0 +1,115 @@
+{
+  "_comment": "make dev: what each product module needs. components = tenant-stack workloads (infra/charts/tenant-stack), services = Compose profiles in dev/compose.yaml. The core always runs. rum = real user monitoring (sessions, Web Vitals) and replay = session playback: both need the collector and the S3 bucket (Garage). mcp = the MCP server for AI clients (on for every local account when listed; in the cluster a flag rule picks the accounts). synthetics = synthetic probes (HTTP, TCP, ICMP, DNS) run by the prober; off in the cluster unless a flag turns it on. llm = AI observability (LLM and agent costs from GenAI spans): it only needs the traces store; off in the cluster unless a flag turns it on. flow = Telemetry Flow debugger (apps/flow): nothing runs here, the API proxies FLOW_URL (start the lab with docker compose up -d --build in apps/flow). templates, analytics, anomalies, incidents, catalog and notebooks (docs/gaps.md) run in the API and portal only; anomalies read the APM metrics, analytics the events.",
+  "apm": {
+    "components": [
+      "traces",
+      "metrics",
+      "jaeger"
+    ],
+    "services": []
+  },
+  "infrastructure": {
+    "components": [
+      "metrics"
+    ],
+    "services": []
+  },
+  "logs": {
+    "components": [
+      "logs",
+      "grafana"
+    ],
+    "services": []
+  },
+  "metrics": {
+    "components": [
+      "metrics",
+      "grafana"
+    ],
+    "services": []
+  },
+  "events": {
+    "components": [
+      "events"
+    ],
+    "services": [
+      "events-gw"
+    ]
+  },
+  "alerts": {
+    "components": [],
+    "services": [
+      "alerter"
+    ]
+  },
+  "slo": {
+    "components": [],
+    "services": []
+  },
+  "rum": {
+    "components": [],
+    "services": [
+      "objstore",
+      "rum-collector"
+    ]
+  },
+  "replay": {
+    "components": [],
+    "services": [
+      "objstore",
+      "rum-collector"
+    ]
+  },
+  "mcp": {
+    "components": [],
+    "services": [
+      "mcp"
+    ]
+  },
+  "synthetics": {
+    "components": [],
+    "services": [
+      "prober"
+    ]
+  },
+  "llm": {
+    "components": [
+      "traces"
+    ],
+    "services": []
+  },
+  "flow": {
+    "components": [],
+    "services": []
+  },
+  "templates": {
+    "components": [],
+    "services": []
+  },
+  "analytics": {
+    "components": [
+      "events"
+    ],
+    "services": [
+      "events-gw"
+    ]
+  },
+  "anomalies": {
+    "components": [
+      "metrics"
+    ],
+    "services": []
+  },
+  "incidents": {
+    "components": [],
+    "services": []
+  },
+  "catalog": {
+    "components": [],
+    "services": []
+  },
+  "notebooks": {
+    "components": [],
+    "services": []
+  }
+}

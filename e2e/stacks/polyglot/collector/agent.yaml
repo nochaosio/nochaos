@@ -1,0 +1,24 @@
+# Agent collector next to the apps ("app -> local agent -> platform"), the
+# topology most production setups use. go-pricing exports OTLP/gRPC here; the
+# agent batches, retries and forwards OTLP/HTTP to the platform's public
+# ingest endpoint with the environment's API key.
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+      http: {endpoint: 0.0.0.0:4318}
+processors:
+  memory_limiter: {check_interval: 1s, limit_mib: 200}
+  batch: {timeout: 2s, send_batch_size: 1024}
+  resourcedetection: {detectors: [env, system], override: false}
+exporters:
+  otlphttp/platform:
+    endpoint: http://edge:4318
+    headers: {Authorization: "Bearer ${env:OOP_TOKEN}"}
+    retry_on_failure: {enabled: true, max_elapsed_time: 5m}
+    sending_queue: {enabled: true, queue_size: 5000}
+service:
+  pipelines:
+    traces: {receivers: [otlp], processors: [memory_limiter, resourcedetection, batch], exporters: [otlphttp/platform]}
+    metrics: {receivers: [otlp], processors: [memory_limiter, resourcedetection, batch], exporters: [otlphttp/platform]}
+    logs: {receivers: [otlp], processors: [memory_limiter, resourcedetection, batch], exporters: [otlphttp/platform]}

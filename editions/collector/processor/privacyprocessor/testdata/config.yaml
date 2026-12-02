@@ -1,0 +1,28 @@
+privacy:
+privacy/custom:
+  rules:
+    - name: email
+      detector: email
+      action: hash
+    - name: customer_id
+      detector: custom
+      pattern: 'cust-[0-9]{6}'
+      action: mask
+  drop_attributes: [http.request.header.cookie]
+  hash_key: s3cr3t
+privacy/missing_hash_key:
+  rules:
+    - name: email
+      detector: email
+      action: hash
+privacy/bad_pattern:
+  rules:
+    - name: broken
+      detector: custom
+      pattern: '(['
+      action: mask
+privacy/unknown_detector:
+  rules:
+    - name: passport
+      detector: passport
+      action: mask

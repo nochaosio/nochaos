@@ -1,0 +1,6 @@
+**/_build
+.tools
+.git
+deploy
+docs
+cmd

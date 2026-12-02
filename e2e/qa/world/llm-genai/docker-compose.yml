@@ -1,0 +1,19 @@
+services:
+  fake-openai:
+    build: .
+    command: ["python", "fake_openai.py"]
+  app:
+    build: .
+    command: ["opentelemetry-instrument", "python", "app.py"]
+    environment:
+      OTEL_SERVICE_NAME: "tw-llm-${RUN_ID}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OOP_INGEST}"
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer ${OOP_KEY}"
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      OTEL_PYTHON_DISABLED_INSTRUMENTATIONS: httpx
+      OTEL_SEMCONV_STABILITY_OPT_IN: gen_ai_latest_experimental
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=production"
+    depends_on: [fake-openai]
+    restart: "no"

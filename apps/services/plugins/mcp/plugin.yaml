@@ -1,0 +1,24 @@
+apiVersion: nochaos.io/plugin/v1
+id: mcp
+name: MCP server
+version: 0.1.0
+summary: A Model Context Protocol server so AI clients can read the account, with scoped keys and an audit log.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+api:
+    - method: DELETE
+      path: /api/mcp/tokens/{id}
+      access: admin
+    - method: GET
+      path: /api/mcp/audit
+      access: admin
+    - method: GET
+      path: /api/mcp/tokens
+      access: read
+    - method: GET
+      path: /api/mcp/whoami
+      access: read
+    - method: POST
+      path: /api/mcp/tokens
+      access: admin

@@ -1,0 +1,14 @@
+apikeyauth:
+  keys:
+    - name: checkout-production
+      sha256: f186d3c529bfd21061b1f15224e6f6f426374198c8f8753f9aadc4caef9afe13
+      attributes:
+        environment: production
+apikeyauth/file:
+  keys_file: testdata/keys.yaml
+  reload_interval: 0s
+apikeyauth/empty: {}
+apikeyauth/bad_hash:
+  keys:
+    - name: broken
+      sha256: NOT-A-HASH

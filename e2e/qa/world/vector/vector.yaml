@@ -1,0 +1,53 @@
+# Vector: a JSON application log file and a syslog listener, each event
+# turned into an OTLP/JSON logs request by VRL and posted to /v1/logs.
+sources:
+  app:
+    type: file
+    include: ["/var/log/app/*.log"]
+    read_from: beginning
+  syslog:
+    type: syslog
+    mode: udp
+    address: 0.0.0.0:5140
+transforms:
+  app_otlp:
+    type: remap
+    inputs: [app]
+    source: |
+      p = parse_json!(.message)
+      . = {"resourceLogs": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": get_env_var!("SVC") + "-app"}}]},
+            "scopeLogs": [{"scope": {"name": "vector"}, "logRecords": [{
+              "timeUnixNano": to_string(to_unix_timestamp(now(), unit: "nanoseconds")),
+              "severityText": upcase(string!(p.level)),
+              "body": {"stringValue": string!(p.msg)},
+              "attributes": [{"key": "http.route", "value": {"stringValue": string!(p.route)}},
+                             {"key": "http.response.status_code", "value": {"intValue": to_string!(p.status)}}]}]}]}]}
+  syslog_otlp:
+    type: remap
+    inputs: [syslog]
+    source: |
+      sev = {"emerg": 21, "alert": 19, "crit": 18, "err": 17, "warning": 13, "notice": 10, "info": 9, "debug": 5}
+      n = get(sev, [string!(.severity)]) ?? 0
+      . = {"resourceLogs": [{"resource": {"attributes": [
+              {"key": "service.name", "value": {"stringValue": get_env_var!("SVC") + "-syslog"}},
+              {"key": "host.name", "value": {"stringValue": string!(.hostname)}}]},
+            "scopeLogs": [{"scope": {"name": "vector-syslog"}, "logRecords": [{
+              "timeUnixNano": to_string(to_unix_timestamp(now(), unit: "nanoseconds")),
+              "severityNumber": n,
+              "severityText": upcase(string!(.severity)),
+              "body": {"stringValue": string!(.message)},
+              "attributes": [{"key": "syslog.appname", "value": {"stringValue": string!(.appname)}},
+                             {"key": "syslog.facility", "value": {"stringValue": string!(.facility)}}]}]}]}]}
+sinks:
+  nochaos:
+    type: http
+    inputs: [app_otlp, syslog_otlp]
+    uri: "${OOP_INGEST}/v1/logs"
+    method: post
+    encoding: { codec: json }
+    framing: { method: bytes }
+    batch: { max_events: 1 }
+    request:
+      headers:
+        Authorization: "Bearer ${OOP_KEY}"
+        Content-Type: application/json

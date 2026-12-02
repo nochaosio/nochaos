@@ -1,0 +1,42 @@
+id: anomalies
+name: Anomalies
+summary: Every service judged without rules for unusual throughput, error rate, latency, silence or telemetry volume.
+flag_default: false
+menu:
+  - {group: Respond, label: Anomalies, path: /anomalies}
+portal:
+  - apps/portal/src/pages/Anomalies.jsx
+  - apps/portal/src/lib/gaps.js
+backend:
+  - apps/services/internal/api/gap_anomalies.go
+  - apps/services/internal/api/anomalies_volume.go
+  - apps/services/internal/anomaly
+  - apps/services/plugins/anomalies/plugin.yaml
+binaries:
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: []
+  stores: [victoriametrics, victorialogs]
+tools: [victoriametrics, victorialogs]
+depends_on: [apm]
+tests:
+  unit:
+    - apps/services/internal/anomaly/anomaly_test.go
+    - apps/services/internal/api/anomalies_volume_test.go
+    - apps/services/internal/api/gap_test.go
+    - apps/portal/src/lib/gaps.test.js
+  e2e: []
+docs:
+  internal: docs/modules/anomalies.md
+  topic: [docs/gaps.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - No alert from an anomaly
+    - No weekly seasonality in the baseline
+    - No stored history or background detection (seen in code)
+    - No dedicated e2e suite (seen in code)
+migration_step: 1

@@ -1,0 +1,48 @@
+# Turns the files in this directory into ConfigMaps and a Secret, so Docker
+# Compose and Kubernetes run the very same configuration.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+configMapGenerator:
+  - name: collector-config
+    files:
+      - collector/basic.yaml
+      - collector/intermediate.yaml
+      - collector/professional.yaml
+      - collector/professional-consumer.yaml
+  - name: victoriametrics-config
+    files:
+      - victoriametrics/scrape.yaml
+  - name: grafana-datasources
+    files:
+      - grafana/provisioning/datasources/datasources.yaml
+  - name: grafana-dashboard-providers
+    files:
+      - grafana/provisioning/dashboards/dashboards.yaml
+  - name: grafana-dashboards
+    files:
+      - grafana/dashboards/overview.json
+      - grafana/dashboards/apm.json
+      - grafana/dashboards/genai.json
+      - grafana/dashboards/logs.json
+      - grafana/dashboards/pipeline.json
+      - grafana/dashboards/synthetics.json
+  - name: vmalert-rules
+    files:
+      - vmalert/apm.yaml
+      - vmalert/pipeline.yaml
+      - vmalert/storage.yaml
+      - vmalert/synthetics.yaml
+  - name: alertmanager-config
+    files:
+      - alertmanager/alertmanager.yaml
+
+secretGenerator:
+  - name: apikeys
+    files:
+      - apikeys/apikeys.yaml
+  # Not committed: copy grafana/admin.env.example to grafana/admin.env and
+  # set a password before the first apply.
+  - name: grafana-admin
+    envs:
+      - grafana/admin.env

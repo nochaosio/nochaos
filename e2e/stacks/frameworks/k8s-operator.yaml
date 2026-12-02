@@ -1,0 +1,74 @@
+# OpenTelemetry Operator auto-instrumentation: an Instrumentation resource
+# with the platform endpoint and key, and two deployments WITHOUT any SDK
+# (tf-plain-node: Express; tf-plain-python: Flask) that only carry the inject
+# annotation. The operator injects the agents at pod start.
+# Replace __TOKEN__ (ingest API key) and __EDGE_IP__ (ingest address) before applying.
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata: {name: oop, namespace: tf}
+spec:
+  exporter: {endpoint: https://ingest.localtest.me}   # 443 in-cluster
+  propagators: [tracecontext, baggage]
+  sampler: {type: parentbased_always_on}
+  env:
+    - {name: OTEL_EXPORTER_OTLP_HEADERS, value: "Authorization=Bearer%20__TOKEN__"}
+    - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: http/protobuf}
+    - {name: OTEL_EXPORTER_OTLP_CERTIFICATE, value: /etc/oop-ca/ca.crt}
+    - {name: OTEL_RESOURCE_ATTRIBUTES, value: "service.namespace=tf-operator,service.version=1.0.0"}
+  nodejs:
+    env: [{name: OTEL_NODE_RESOURCE_DETECTORS, value: "env,host,os,process"}]
+  python:
+    env:
+      - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: https://ingest.localtest.me}
+      - {name: OTEL_LOGS_EXPORTER, value: otlp}
+      - {name: OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED, value: "true"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: plain-node, namespace: tf}
+spec:
+  selector: {matchLabels: {app: plain-node}}
+  template:
+    metadata:
+      labels: {app: plain-node}
+      annotations: {instrumentation.opentelemetry.io/inject-nodejs: "true"}
+    spec:
+      hostAliases: [{ip: "__EDGE_IP__", hostnames: [ingest.localtest.me]}]
+      containers:
+        - name: app
+          image: tf-plain-node:latest
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env: [{name: OTEL_SERVICE_NAME, value: tf-plain-node}]
+          volumeMounts: [{name: ca, mountPath: /etc/oop-ca, readOnly: true}]
+      volumes: [{name: ca, configMap: {name: oop-ca}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: plain-node, namespace: tf}
+spec: {selector: {app: plain-node}, ports: [{port: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: plain-python, namespace: tf}
+spec:
+  selector: {matchLabels: {app: plain-python}}
+  template:
+    metadata:
+      labels: {app: plain-python}
+      annotations: {instrumentation.opentelemetry.io/inject-python: "true"}
+    spec:
+      hostAliases: [{ip: "__EDGE_IP__", hostnames: [ingest.localtest.me]}]
+      containers:
+        - name: app
+          image: tf-plain-python:latest
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env: [{name: OTEL_SERVICE_NAME, value: tf-plain-python}]
+          volumeMounts: [{name: ca, mountPath: /etc/oop-ca, readOnly: true}]
+      volumes: [{name: ca, configMap: {name: oop-ca}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: plain-python, namespace: tf}
+spec: {selector: {app: plain-python}, ports: [{port: 8080}]}

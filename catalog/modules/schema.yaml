@@ -1,0 +1,48 @@
+id: schema
+name: Schema changes
+summary: Attribute drift and semantic convention checks on what services send, with a human acknowledgement.
+flag_default: true
+menu:
+  - {group: "Settings, Data", label: Schema changes, path: /schema}
+portal:
+  - apps/portal/src/pages/SchemaChanges.jsx
+  - apps/portal/src/lib/schema.js
+backend:
+  - apps/services/internal/api/analytics_schema.go
+  - apps/services/internal/api/analytics_schema_semconv.go
+  - apps/services/internal/api/analytics_routes.go
+  - apps/services/plugins/schema/plugin.yaml
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/schema
+binaries:
+  - apps/services/cmd/api
+jobs: [retention]
+flink_jobs: [schema-drift]
+storage:
+  postgres_tables: [schema_attributes, schema_changes]
+  stores: [kafka]
+tools: [flink, kafka, postgresql]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/analytics_schema_test.go
+    - apps/services/internal/api/analytics_schema_integration_test.go
+    - apps/portal/src/lib/schema.test.js
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/schema/ObservationsTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/schema/SchemaDriftJobTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/schema/SchemaLearnerTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/schema/SketchTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/schema/SubjectGateTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/schema/SubjectSchemaTest.java
+  e2e:
+    - e2e/suites/schema
+docs:
+  internal: docs/modules/schema.md
+  topic: []
+maturity:
+  score: null
+  assessed: null
+  left:
+    - not scored in the 2026-11-23 campaign
+    - no freshness signal when the schema-drift job is down
+    - flag is off in the cluster flag file while the code default is on
+migration_step: 1

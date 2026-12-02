@@ -1,0 +1,2 @@
+# onboarding/kubernetes-cluster
+"Kubernetes cluster": creates a kind cluster, runs the page's `kubectl create secret` line, builds `node.yaml` and `cluster.yaml` exactly as the page describes (the cluster name set to the run's), installs both opentelemetry-collector Helm releases, and checks Infrastructure > Kubernetes: the cluster, the node ready with CPU and memory, kube-system pods running, CoreDNS and kube-proxy workloads. `KEEP_KIND=1` keeps the cluster; `HELM_COLLECTOR_CHART` pins the chart version.

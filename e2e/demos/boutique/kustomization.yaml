@@ -1,0 +1,94 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Online Boutique with tracing on for the services that support it (cart, ad and shipping
+# have none upstream), sending to the node agent's OTLP port (service opentelemetrycollector).
+resources: ["https://github.com/GoogleCloudPlatform/microservices-demo//kustomize/base?ref=c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"]
+patches:
+- target: {kind: Deployment, name: checkoutservice}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "checkoutservice"}
+- target: {kind: Deployment, name: currencyservice}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "currencyservice"}
+- target: {kind: Deployment, name: emailservice}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "emailservice"}
+- target: {kind: Deployment, name: frontend}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "frontend"}
+- target: {kind: Deployment, name: paymentservice}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "paymentservice"}
+- target: {kind: Deployment, name: productcatalogservice}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "productcatalogservice"}
+- target: {kind: Deployment, name: recommendationservice}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "recommendationservice"}
+- target: {kind: Deployment, name: shippingservice}
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: COLLECTOR_SERVICE_ADDR, value: "opentelemetrycollector:4317"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: ENABLE_TRACING, value: "1"}
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_SERVICE_NAME, value: "shippingservice"}

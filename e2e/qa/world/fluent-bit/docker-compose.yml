@@ -1,0 +1,15 @@
+services:
+  fluent-bit:
+    image: fluent/fluent-bit:4.0.3
+    command: ["-c", "/fluent-bit/etc/fluent-bit.yaml"]
+    environment: { OOP_INGEST_HOST: "${OOP_INGEST_HOST}", OOP_KEY: "${OOP_KEY}", SVC: "tw-fb-${RUN_ID}" }
+    volumes: ["./fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro", "applog:/var/log/app"]
+    mem_limit: 128m
+  gen:
+    image: python:3.15-slim
+    command: ["sh", "-c", "sleep 4 && python /gen.py"]
+    environment: { RUN_ID: "${RUN_ID}" }
+    volumes: ["./gen.py:/gen.py:ro", "applog:/var/log/app"]
+    depends_on: [fluent-bit]
+    restart: "no"
+volumes: { applog: {} }

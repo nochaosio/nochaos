@@ -1,0 +1,35 @@
+{
+  "name": "@nochaos/browser",
+  "version": "1.0.0",
+  "description": "Nochaos browser SDK: records rrweb sessions with Core Web Vitals and streams them to the platform's ingest endpoint.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/nochaos.cjs",
+  "module": "./dist/nochaos.mjs",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/nochaos.iife.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/nochaos.mjs",
+      "require": "./dist/nochaos.cjs"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node build.mjs && tsc --emitDeclarationOnly --declaration --outDir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@rrweb/rrweb-plugin-console-record": "^2.2.0",
+    "rrweb": "^2.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

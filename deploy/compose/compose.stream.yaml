@@ -1,0 +1,120 @@
+# nochaos getting started, stream analytics: Kafka and a Flink session cluster
+# with the nochaos jobs, layered over compose.yaml. They compute what needs
+# the whole stream: grouped errors, failure patterns (retry storms,
+# cascades), the exact service graph, log patterns and usage counts.
+#
+#   docker compose -f compose.yaml -f compose.stream.yaml up -d
+#
+# Or once in .env: COMPOSE_FILE=compose.yaml:compose.stream.yaml
+name: nochaos
+
+x-flink-env: &flink-env
+  KAFKA_BROKERS: kafka:9092
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${NOCHAOS_REDIS_PASSWORD:?run ./setup.sh first}
+  JDBC_URL: jdbc:postgresql://postgres:5432/nochaos
+  JDBC_USER: nochaos
+  JDBC_PASSWORD: ${NOCHAOS_POSTGRES_PASSWORD:?run ./setup.sh first}
+
+x-flink: &flink
+  image: ${NOCHAOS_REGISTRY:-ghcr.io/nochaosio/nochaos}/flink-jobs:${NOCHAOS_VERSION:-0.0.2}
+  environment:
+    <<: *flink-env
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: flink-jobmanager
+      jobmanager.memory.process.size: ${NOCHAOS_FLINK_JOBMANAGER_MEMORY:-1024m}
+      taskmanager.memory.process.size: ${NOCHAOS_FLINK_TASKMANAGER_MEMORY:-2560m}
+      taskmanager.numberOfTaskSlots: 8
+      parallelism.default: 1
+      state.backend.type: hashmap
+      execution.checkpointing.dir: file:///flink-data/checkpoints
+      execution.checkpointing.savepoint-dir: file:///flink-data/savepoints
+      execution.checkpointing.num-retained: 2
+      restart-strategy.type: exponential-delay
+  volumes: [flink:/flink-data]
+  depends_on:
+    flink-data-init: {condition: service_completed_successfully}
+    kafka-init: {condition: service_completed_successfully}
+    api: {condition: service_started} # the API runs the migrations
+  restart: unless-stopped
+
+services:
+  # The pipeline also produces to Kafka, as the gateway collectors of a
+  # Kubernetes installation do (config/pipeline-stream.yaml is merged over
+  # config/pipeline.yaml).
+  pipeline:
+    command: [--config=/etc/otelcol/config.yaml, --config=/etc/otelcol/stream.yaml]
+    volumes:
+      - {type: bind, source: ./config/pipeline-stream.yaml, target: /etc/otelcol/stream.yaml, read_only: true}
+    depends_on: {kafka-init: {condition: service_completed_successfully}}
+
+  # Business events also go to events.raw, for the usage counts.
+  events-gw:
+    volumes: !override
+      - {type: bind, source: ./config/events-gw-stream.yaml, target: /etc/vector/vector.yaml, read_only: true}
+    depends_on: {kafka-init: {condition: service_completed_successfully}}
+
+  kafka:
+    image: apache/kafka:4.3.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 6
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+    volumes: [kafka:/var/lib/kafka/data]
+    healthcheck: {test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"], interval: 5s, retries: 30}
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:4.3.1
+    entrypoint: [/bin/bash, -c]
+    command:
+      - |
+        set -e
+        k=/opt/kafka/bin/kafka-topics.sh
+        for t in otlp.traces otlp.metrics otlp.logs events.raw platform.usage platform.storage-usage; do
+          $$k --bootstrap-server kafka:9092 --create --if-not-exists --topic $$t --partitions 3 --replication-factor 1 --config max.message.bytes=8388608
+        done
+    depends_on: {kafka: {condition: service_healthy}}
+    restart: on-failure
+
+  flink-data-init:
+    image: alpine:3.24
+    command: [chown, -R, "9999:9999", /flink-data] # the flink user of the image
+    volumes: [flink:/flink-data]
+
+  flink-jobmanager:
+    <<: *flink
+    command: [jobmanager]
+    healthcheck: {test: [CMD-SHELL, "curl -fs http://localhost:8081/overview >/dev/null"], interval: 5s, retries: 60}
+
+  flink-taskmanager:
+    <<: *flink
+    command: [taskmanager]
+
+  # Submits every nochaos job to the session cluster (again after an upgrade:
+  # a job of an older jar is stopped with a savepoint and restarted from it).
+  flink-submit:
+    image: ${NOCHAOS_REGISTRY:-ghcr.io/nochaosio/nochaos}/flink-jobs:${NOCHAOS_VERSION:-0.0.2}
+    entrypoint: [/opt/flink/usrlib/submit-jobs.sh]
+    environment:
+      <<: *flink-env
+      FLINK_JOBMANAGER: flink-jobmanager:8081
+      EDITION: community
+    depends_on:
+      flink-jobmanager: {condition: service_healthy}
+      flink-taskmanager: {condition: service_started}
+    restart: on-failure
+
+volumes:
+  kafka: {}
+  flink: {}

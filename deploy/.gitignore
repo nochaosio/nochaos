@@ -1,0 +1,4 @@
+__pycache__/
+helm/*/charts/
+helm/*/Chart.lock
+*.tgz

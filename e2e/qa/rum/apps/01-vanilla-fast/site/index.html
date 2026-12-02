@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 fast vanilla</title>
+<!--NOCHAOS-->
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; padding: 24px; max-width: 760px }
+  h1 { font-size: 40px; margin: 0 0 12px }
+  .hero { height: 220px; background: linear-gradient(90deg, #264, #5a8); color: #fff; padding: 24px; font-size: 28px; border-radius: 8px }
+  button { padding: 10px 16px; font-size: 16px }
+</style>
+</head>
+<body>
+  <h1>Fast store</h1>
+  <div class="hero" id="hero">Light page: no external images, no fonts, no shifts.</div>
+  <p>Static content rendered on the first paint. The button below updates a counter
+     with a trivial handler (less than 1 ms of work).</p>
+  <p><button id="like">Like</button> <span id="n">0</span> likes</p>
+  <script>
+    let n = 0;
+    document.getElementById('like').addEventListener('click', () => { document.getElementById('n').textContent = String(++n); });
+  </script>
+</body>
+</html>

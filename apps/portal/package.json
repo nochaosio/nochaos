@@ -1,0 +1,26 @@
+{
+  "name": "oop-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "icons": "node scripts/gen-icons.mjs",
+    "sdk": "npm --prefix ../sdk-browser run build && mkdir -p public/sdk && cp ../sdk-browser/dist/nochaos.iife.js public/sdk/nochaos.js && cp ../sdk-browser/dist/nochaos.iife.js.map public/sdk/nochaos.js.map"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.5",
+    "rrweb": "^2.2.0",
+    "uplot": "^1.6.32"
+  },
+  "devDependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@vitejs/plugin-react": "^6.2.1",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  }
+}

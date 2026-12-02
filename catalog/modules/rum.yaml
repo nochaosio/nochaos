@@ -1,0 +1,64 @@
+id: rum
+name: Web vitals
+summary: Real user monitoring with Web Vitals, pages, errors and the session list of a web frontend.
+flag_default: true
+menu:
+  - {group: Frontend, label: Web vitals, path: /rum}
+  - {group: Frontend, label: Session replay, path: /sessions}
+portal:
+  - apps/portal/src/pages/WebVitals.jsx
+  - apps/portal/src/pages/Sessions.jsx
+  - apps/portal/src/pages/SessionReplay.jsx
+  - apps/portal/src/lib/rum.js
+backend:
+  - apps/services/internal/api/rum.go
+  - apps/services/internal/api/rum_sessions.go
+  - apps/services/internal/api/rum_jobs.go
+  - apps/services/internal/api/rum_routes.go
+  - apps/services/internal/rum
+  - apps/services/internal/rumstore
+  - apps/services/internal/collector
+  - apps/services/plugins/rum/plugin.yaml
+  - apps/sdk-browser
+binaries:
+  - apps/services/cmd/rum-collector
+  - apps/services/cmd/api
+  - apps/services/cmd/alerter
+jobs: [rum-reap, rum-retention, rum-storage]
+flink_jobs: []
+storage:
+  postgres_tables: [rum_sessions, rum_page_views]
+  stores: [redis]
+tools: [postgresql, rrweb, envoy]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/rum/events_test.go
+    - apps/services/internal/rumstore/search_test.go
+    - apps/services/internal/rumstore/state_test.go
+    - apps/services/internal/collector/http_test.go
+    - apps/services/internal/collector/plancache_test.go
+    - apps/services/internal/collector/plancache_shim_test.go
+    - apps/services/internal/collector/plancache_bench_test.go
+    - apps/services/internal/collector/collector_integration_test.go
+    - apps/services/internal/collector/bench_integration_test.go
+    - apps/sdk-browser/src/sdk.test.ts
+    - apps/sdk-browser/src/signals.test.ts
+    - apps/sdk-browser/src/transport.test.ts
+    - apps/sdk-browser/src/transport-retry.test.ts
+    - apps/sdk-browser/src/vitals.test.ts
+    - apps/portal/src/lib/rum.test.js
+  e2e:
+    - e2e/suites/web
+    - e2e/suites/onboarding/browser-rum
+docs:
+  internal: docs/modules/rum.md
+  topic: [docs/rum.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - no open gap listed in docs/maturity.md
+    - no Go test file targets the rum API handlers directly (seen in code)
+    - handlers and jobs live in internal/api, usage tables are shared
+migration_step: 1

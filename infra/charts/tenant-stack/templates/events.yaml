@@ -1,0 +1,193 @@
+{{- /* Config changes must restart ClickHouse: subPath mounts never see updates. */ -}}
+{{- define "ts.eventsConfigMap" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: events-config
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+data:
+  oop-server.xml: |
+    <clickhouse>
+      <logger><level>warning</level><console>1</console></logger>
+      <max_server_memory_usage>629145600</max_server_memory_usage>
+      <mark_cache_size>67108864</mark_cache_size>
+      <uncompressed_cache_size>0</uncompressed_cache_size>
+      <query_log remove="1"/>
+      <query_thread_log remove="1"/>
+      <query_views_log remove="1"/>
+      <part_log remove="1"/>
+      <trace_log remove="1"/>
+      <text_log remove="1"/>
+      <metric_log remove="1"/>
+      <asynchronous_metric_log remove="1"/>
+      <latency_log remove="1"/>
+      <error_log remove="1"/>
+      <processors_profile_log remove="1"/>
+      <opentelemetry_span_log remove="1"/>
+      <session_log remove="1"/>
+      <prometheus>
+        <endpoint>/metrics</endpoint>
+        <port>9363</port>
+        <metrics>true</metrics>
+        <events>false</events>
+        <asynchronous_metrics>true</asynchronous_metrics>
+      </prometheus>
+    </clickhouse>
+  oop-users.xml: |
+    <clickhouse>
+      <profiles>
+        <writer><max_memory_usage>268435456</max_memory_usage><async_insert>1</async_insert><wait_for_async_insert>1</wait_for_async_insert><date_time_input_format>best_effort</date_time_input_format></writer>
+        <reader>
+          <readonly>2</readonly><max_memory_usage>268435456</max_memory_usage><max_execution_time>60</max_execution_time>
+          <!-- readonly=2 lets a query set its own SETTINGS: cap what it may raise (security review L1). -->
+          <constraints>
+            <max_memory_usage><max>268435456</max></max_memory_usage>
+            <max_execution_time><max>60</max></max_execution_time>
+            <max_result_rows><max>100000</max></max_result_rows>
+            <readonly><min>2</min><max>2</max></readonly>
+          </constraints>
+        </reader>
+      </profiles>
+      <users>
+        <default>
+          <networks replace="replace"><ip>::1</ip><ip>127.0.0.1</ip></networks>
+        </default>
+        <writer>
+          <no_password/>
+          <networks><ip>::/0</ip></networks>
+          <profile>writer</profile>
+          <quota>default</quota>
+          <grants><query>GRANT INSERT ON oop.events</query></grants>
+        </writer>
+        <eraser>
+          <no_password/>
+          <networks><ip>::/0</ip></networks>
+          <profile>writer</profile>
+          <quota>default</quota>
+          <grants><query>GRANT SELECT, ALTER DELETE ON oop.events</query><query>GRANT SELECT ON system.parts</query></grants>
+        </eraser>
+        <grafana>
+          <no_password/>
+          <networks><ip>::/0</ip></networks>
+          <profile>reader</profile>
+          <quota>default</quota>
+          <grants><query>GRANT SELECT ON oop.*</query></grants>
+        </grafana>
+      </users>
+    </clickhouse>
+  schema.sql: |
+    CREATE DATABASE IF NOT EXISTS oop;
+    CREATE TABLE IF NOT EXISTS oop.events
+    (
+        timestamp  DateTime64(3) DEFAULT now64(3),
+        event_type  LowCardinality(String),
+        environment LowCardinality(String) DEFAULT 'production',
+        body        JSON,
+        -- Free-text search (issue #3): what /api/events/search?q= matches, kept as
+        -- text so a search neither re-serializes the JSON column per row nor reads
+        -- granules the n-gram filter rules out. NUL keeps a match from spanning
+        -- both fields.
+        search_text String MATERIALIZED lower(concat(event_type, char(0), toJSONString(body))) CODEC(ZSTD(1)),
+        INDEX search_text_ngram search_text TYPE ngrambf_v1(3, 8192, 2, 0) GRANULARITY 1
+    )
+    ENGINE = MergeTree
+    PARTITION BY toDate(timestamp)
+    ORDER BY (event_type, timestamp)
+    TTL toDateTime(timestamp) + INTERVAL {{ .Values.retention.events.days }} DAY DELETE;
+    ALTER TABLE oop.events ADD COLUMN IF NOT EXISTS environment LowCardinality(String) DEFAULT 'production' AFTER event_type;
+    ALTER TABLE oop.events MODIFY TTL toDateTime(timestamp) + INTERVAL {{ .Values.retention.events.days }} DAY DELETE;
+    ALTER TABLE oop.events ADD COLUMN IF NOT EXISTS search_text String MATERIALIZED lower(concat(event_type, char(0), toJSONString(body))) CODEC(ZSTD(1));
+    ALTER TABLE oop.events ADD INDEX IF NOT EXISTS search_text_ngram search_text TYPE ngrambf_v1(3, 8192, 2, 0) GRANULARITY 1;
+  search-backfill.sh: |
+    # Parts written before search_text existed compute it per read (as slow as
+    # the old search) and have no n-gram index. Queue the rewrite once: both
+    # mutations run in the background (~17 s of CPU per million events) and
+    # survive restarts, so a pending one is never queued twice. A rerun on
+    # parts that already have them would rewrite every part again.
+    q() { clickhouse-client -q "$1"; }
+    parts="database = 'oop' AND table = 'events' AND active AND rows > 0"
+    [ "$(q "SELECT count() FROM system.mutations WHERE database = 'oop' AND table = 'events' AND NOT is_done AND command LIKE '%search_text%'")" = 0 ] || exit 0
+    [ "$(q "SELECT count() FROM system.parts WHERE $parts AND name NOT IN (SELECT name FROM system.parts_columns WHERE $parts AND column = 'search_text')")" = 0 ] ||
+      q "ALTER TABLE oop.events MATERIALIZE COLUMN search_text"
+    [ "$(q "SELECT count() FROM system.parts WHERE $parts AND secondary_indices_compressed_bytes = 0")" = 0 ] ||
+      q "ALTER TABLE oop.events MATERIALIZE INDEX search_text_ngram"
+{{- end }}
+{{- if .Values.events.enabled }}
+{{- /*
+ClickHouse for arbitrary JSON events, only when the tenant enables events
+(docs/decisions.md D20). Users: writer (INSERT on oop.events, used by tenant-router),
+grafana (read only), eraser (LGPD erasure: DELETE on oop.events, used by the API only). "default" only answers on localhost for schema setup.
+*/ -}}
+{{- include "ts.eventsConfigMap" . }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: events
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  selector: {app: events}
+  ports: [{name: http, port: 8123}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: events
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  serviceName: events
+  replicas: 1
+  selector: {matchLabels: {app: events}}
+  template:
+    metadata:
+      labels: {app: events, oop.io/role: storage, oop.io/tenant: {{ .Values.tenant | quote }}}
+      annotations:
+        oop.io/scrape: "true"
+        oop.io/port: "9363"
+        oop.io/job: tenant-events
+        checksum/schema: {{ printf "%v-env-ro2-search1" .Values.retention.events.days | sha256sum | trunc 16 }}
+        checksum/config: {{ include "ts.eventsConfigMap" . | sha256sum | trunc 16 }}
+    spec:
+      {{- include "ts.podSecurity" (dict "uid" 101 "gid" 101) | nindent 6 }}
+      containers:
+        - name: clickhouse
+          image: {{ .Values.images.clickhouse }}
+          env:
+            - {name: CLICKHOUSE_DO_NOT_CHOWN, value: "1"}
+            - {name: CLICKHOUSE_SKIP_USER_SETUP, value: "1"}
+          ports: [{containerPort: 8123}, {containerPort: 9363}]
+          readinessProbe:
+            exec: {command: [clickhouse-client, -q, "EXISTS TABLE oop.events"]}
+            periodSeconds: 5
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - for i in $(seq 1 60); do clickhouse-client --multiquery < /etc/clickhouse-server/oop/schema.sql && { sh /etc/clickhouse-server/oop/search-backfill.sh; exit 0; }; sleep 2; done; exit 1
+          resources: {requests: {memory: 256Mi, cpu: 50m}, limits: {memory: 1Gi, cpu: "1"}}
+          {{- include "ts.containerSecurity" . | nindent 10 }}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/clickhouse}
+            - {name: config, mountPath: /etc/clickhouse-server/config.d/oop-server.xml, subPath: oop-server.xml}
+            - {name: config, mountPath: /etc/clickhouse-server/users.d/oop-users.xml, subPath: oop-users.xml}
+            - {name: config, mountPath: /etc/clickhouse-server/oop/schema.sql, subPath: schema.sql}
+            - {name: config, mountPath: /etc/clickhouse-server/oop/search-backfill.sh, subPath: search-backfill.sh}
+            - {name: logs, mountPath: /var/log/clickhouse-server}
+      volumes:
+        - {name: config, configMap: {name: events-config}}
+        - {name: logs, emptyDir: {}}
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        volumeMode: Filesystem
+        storageClassName: {{ .Values.storageClass }}
+        resources: {requests: {storage: {{ include "ts.volume" (int64 .Values.retention.events.bytes) }}}}
+{{- end }}

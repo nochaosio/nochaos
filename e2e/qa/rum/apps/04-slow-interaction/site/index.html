@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 slow interaction</title>
+<!--NOCHAOS-->
+<style>body { font: 16px system-ui, sans-serif; margin: 0; padding: 24px } button { padding: 12px 18px; font-size: 18px }</style>
+</head>
+<body>
+  <h1>Cart</h1>
+  <p><button id="add">Add to cart</button> <span id="out">empty</span></p>
+  <script>
+    // ?block=ms: the click handler runs a synchronous long task (busy loop)
+    // before updating the screen. INP ≈ block + render time.
+    const block = Number(new URLSearchParams(location.search).get('block') || 0);
+    let n = 0;
+    document.getElementById('add').addEventListener('click', () => {
+      const end = performance.now() + block;
+      while (performance.now() < end) { /* long task */ }
+      document.getElementById('out').textContent = `${++n} item(s)`;
+    });
+  </script>
+</body>
+</html>

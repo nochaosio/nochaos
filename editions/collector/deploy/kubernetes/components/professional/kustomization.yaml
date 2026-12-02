@@ -1,0 +1,13 @@
+# Profile professional: a three-broker Kafka between a gateway tier and a
+# consumer tier, both with several replicas, autoscaling and disruption
+# budgets. Requires the intermediate component.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - kafka.yaml
+  - collector-consumer.yaml
+  - collector-scaling.yaml
+
+patches:
+  - path: collector-patch.yaml

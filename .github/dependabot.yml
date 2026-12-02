@@ -1,0 +1,78 @@
+version: 2
+
+# Every update lands as one grouped pull request a month per ecosystem.
+updates:
+  - package-ecosystem: gomod
+    directory: /apps/services
+    schedule:
+      interval: monthly
+    groups:
+      go:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directories: [/apps/portal, /apps/sdk-browser, /tests]
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      # react and react-dom only work on the same major, so they come together,
+      # majors included. First match wins: keep it first.
+      react:
+        patterns: [react, react-dom, react-router-dom]
+      # rrweb packages are versioned together (portal replay + browser SDK).
+      rrweb:
+        patterns: [rrweb, '@rrweb/*']
+      npm:
+        patterns: ['*']
+
+  # Flink, its connectors and the flink base image move together, by hand:
+  # only patch updates for them here. Flink 2.3 waits for a Kafka connector
+  # built for it (the newest is 5.0.0-2.2, docs/decisions.md D14).
+  - package-ecosystem: maven
+    directory: /apps/flink-jobs
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: org.apache.flink:*
+        update-types: [version-update:semver-major, version-update:semver-minor]
+    groups:
+      maven:
+        patterns: ['*']
+
+  # Base images of our own images (scripts/registry-images.sh). Node majors are
+  # bumped by hand, to the next LTS, together with node-version in delivery.yml.
+  - package-ecosystem: docker
+    directories:
+      - /apps/services
+      - /apps/portal
+      - /apps/flink-jobs
+      - /infra/images/grafana
+      - /infra/images/jaeger-ui
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: flink
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      # The builder's JDK (tag suffix eclipse-temurin-21) follows the flink
+      # image's java21 by hand; Dependabot reads a JDK change as a tag update.
+      - dependency-name: maven
+      # Grafana 13.3.0 logs 404/501 console errors in the embedded explorer
+      # (user-storage page history, quotas API) that the portal smoke test
+      # fails on; stay on 13.2.x until a 13.3 patch serves them.
+      - dependency-name: grafana/grafana
+        versions: ['13.3.0']
+    groups:
+      base-images:
+        patterns: ['*']
+
+  # The actions are pinned by commit; this keeps the pins moving
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

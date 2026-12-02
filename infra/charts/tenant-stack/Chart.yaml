@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tenant-stack
+description: The stores and UIs of one account (metrics, logs, traces, events, Grafana, Jaeger UI)
+version: 0.1.0
+appVersion: "0.1.0"

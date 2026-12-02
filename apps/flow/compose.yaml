@@ -1,0 +1,89 @@
+name: nochaos-flow-lab
+services:
+  lab:
+    build: .
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx768m
+      FLOW_ROLE: api
+      FLOW_ENGINE_URL: http://engine:8787
+      KAFKA_BOOTSTRAP: kafka:9092
+      FLOW_TOPIC: flow-telemetry-v2
+      FLOW_PARTITIONS: 6
+      FLOW_PARALLELISM: 3
+    depends_on: [kafka, engine]
+    mem_limit: 1280m
+    cpus: 2
+    pids_limit: 256
+    networks: [isolated]
+    security_opt: [no-new-privileges:true]
+  engine:
+    build: .
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx2048m
+      FLOW_ROLE: engine
+      KAFKA_BOOTSTRAP: kafka:9092
+      FLOW_TOPIC: flow-telemetry-v2
+      FLOW_PARTITIONS: 6
+      FLOW_PARALLELISM: 3
+      FLOW_STATE_DIR: /app/state
+    volumes:
+      - flow-engine-state:/app/state
+    depends_on: [kafka]
+    mem_limit: 3584m
+    cpus: 4
+    pids_limit: 384
+    networks: [isolated]
+    security_opt: [no-new-privileges:true]
+  kafka:
+    build:
+      context: .
+      dockerfile: Dockerfile.kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/flow-kafka
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka-data:/var/lib/flow-kafka
+    networks: [isolated]
+    mem_limit: 1g
+    cpus: 1
+  telemetrygen:
+    build: ./telemetrygen
+    restart: unless-stopped
+    environment:
+      OTLP_ENDPOINT: http://lab:8787
+    depends_on: [lab]
+    networks: [isolated]
+    mem_limit: 128m
+    cpus: 0.25
+    security_opt: [no-new-privileges:true]
+  gateway:
+    image: nginx:1.31-alpine
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:18787:8080'
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [lab]
+    networks: [entry, isolated]
+networks:
+  entry: {}
+  isolated:
+    internal: true
+
+volumes:
+  kafka-data: {}
+  flow-state: {}
+  flow-engine-state: {}

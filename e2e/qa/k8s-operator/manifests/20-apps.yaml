@@ -1,0 +1,119 @@
+# Real apps, without OpenTelemetry code, instrumented only through the Operator annotation.
+# No HTTP readiness/liveness probes: the span counts stay exact.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: frontend }
+spec:
+  selector: { matchLabels: { app: frontend } }
+  template:
+    metadata:
+      labels: { app: frontend }
+      annotations: { instrumentation.opentelemetry.io/inject-nodejs: "nochaos" }
+    spec:
+      containers:
+        - name: app
+          image: qa-op/frontend:2
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: frontend }
+spec: { selector: { app: frontend }, ports: [{ port: 8080 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: inventory }
+spec:
+  selector: { matchLabels: { app: inventory } }
+  template:
+    metadata:
+      labels: { app: inventory }
+      annotations: { instrumentation.opentelemetry.io/inject-python: "nochaos" }
+    spec:
+      containers:
+        - name: app
+          image: qa-op/inventory:2
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: inventory }
+spec: { selector: { app: inventory }, ports: [{ port: 8080 }] }
+---
+# Spring PetClinic (public image arey/springboot-petclinic)
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: petclinic }
+spec:
+  selector: { matchLabels: { app: petclinic } }
+  template:
+    metadata:
+      labels: { app: petclinic }
+      annotations: { instrumentation.opentelemetry.io/inject-java: "nochaos" }
+    spec:
+      containers:
+        - name: app
+          image: arey/springboot-petclinic:latest
+          ports: [{ containerPort: 8080 }]
+          resources: { limits: { memory: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: petclinic }
+spec: { selector: { app: petclinic }, ports: [{ port: 8080 }] }
+---
+# Official Microsoft ASP.NET Core sample (.NET 10) on top of aspnet:10.0 Debian
+# (apps/aspnetapp/Dockerfile): the samples:aspnetapp-10.0 tag is chiseled, without
+# libstdc++, and the native profiler does not load. The
+# "aspnetapp" (latest) tag is currently .NET 11 RC on Alpine, and the Operator .NET agent
+# (1.17.0) fails to load (FileNotFoundException OpenTelemetry.Api) without
+# sending anything; on an Alpine image the annotation is also needed
+# instrumentation.opentelemetry.io/otel-dotnet-auto-runtime: linux-musl-x64.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: aspnetapp }
+spec:
+  selector: { matchLabels: { app: aspnetapp } }
+  template:
+    metadata:
+      labels: { app: aspnetapp }
+      annotations:
+        instrumentation.opentelemetry.io/inject-dotnet: "nochaos"
+    spec:
+      containers:
+        - name: app
+          image: qa-op/aspnetapp:2   # apps/aspnetapp/Dockerfile
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: aspnetapp }
+spec: { selector: { app: aspnetapp }, ports: [{ port: 8080 }] }
+---
+# Go: eBPF (privileged opentelemetry-go-instrumentation sidecar)
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: pricing }
+spec:
+  selector: { matchLabels: { app: pricing } }
+  template:
+    metadata:
+      labels: { app: pricing }
+      annotations:
+        instrumentation.opentelemetry.io/inject-go: "nochaos"
+        instrumentation.opentelemetry.io/otel-go-auto-target-exe: /app/pricing
+    spec:
+      shareProcessNamespace: true
+      containers:
+        - name: app
+          image: qa-op/pricing:2
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: pricing }
+spec: { selector: { app: pricing }, ports: [{ port: 8080 }] }

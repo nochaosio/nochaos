@@ -1,0 +1,35 @@
+groups:
+  - name: apm
+    rules:
+      - record: service:requests:rate5m
+        expr: |
+          sum by (service_name, deployment_environment_name) (
+            rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[5m])
+          )
+
+      - record: service:errors:rate5m
+        expr: |
+          sum by (service_name, deployment_environment_name) (
+            rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER", status_code="STATUS_CODE_ERROR"}[5m])
+          )
+
+      - alert: ServiceErrorRateHigh
+        expr: |
+          (service:errors:rate5m / service:requests:rate5m) > 0.05
+          and service:requests:rate5m > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service_name }} ({{ $labels.deployment_environment_name }}) fails {{ $value | humanizePercentage }} of requests"
+
+      - alert: ServiceLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le, service_name, deployment_environment_name) (
+            rate(traces_span_metrics_duration_milliseconds_bucket{span_kind="SPAN_KIND_SERVER"}[5m])
+          )) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service_name }} p95 latency is {{ $value | humanize }} ms"

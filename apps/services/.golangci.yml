@@ -1,0 +1,71 @@
+# golangci-lint v2 (CI: delivery.yml test-go; locally: make lint-go).
+version: "2"
+
+run:
+  build-tags: [integration]
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - errorlint
+    - unused
+    - ineffassign
+    - gosec
+    - bodyclose
+    - misspell
+  settings:
+    errcheck:
+      exclude-functions:
+        # Closing what was only read, and writes to an http.ResponseWriter
+        # (the client is gone; nothing to do about it).
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (net/http.ResponseWriter).Write
+        - (*encoding/json.Encoder).Encode
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    gosec:
+      excludes:
+        # Unchecked errors: errcheck is the one that decides (with the
+        # exclusions above), so gosec does not report them a second time.
+        - G104
+        # Cookies: Secure follows COOKIE_SECURE (off only for plain-HTTP
+        # make dev); HttpOnly and SameSite are always set.
+        - G124
+        # SSRF taint: every outbound URL is a configured backend (API,
+        # VictoriaTraces, tenant stores), never one from the request.
+        - G704
+  exclusions:
+    generated: lax
+    presets:
+      - std-error-handling
+    rules:
+      # Load generator and tests: math/rand is fine, and test fixtures may
+      # use fixed paths, weak hashes and unchecked errors.
+      - path: (cmd|internal)/loadgen/
+        linters: [gosec]
+        text: G404
+      - path: _test\.go$
+        linters: [gosec, errcheck, bodyclose]
+      # Redis key and channel names, not credentials.
+      - path: internal/keys/
+        linters: [gosec]
+        text: G101
+      # Git's blob object id is SHA-1 by definition (not used for security).
+      - path: internal/gitops/gitea\.go
+        linters: [gosec]
+        text: "G401|G505"
+      # Bounded conversions: argon2 key length (from a stored hash) and histogram
+      # scales and bucket counts from OTLP (small ints).
+      - path: internal/(password/password|router/exphist)\.go
+        linters: [gosec]
+        text: G115
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

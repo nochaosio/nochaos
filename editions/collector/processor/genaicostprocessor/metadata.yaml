@@ -1,0 +1,32 @@
+type: genaicost
+github_project: nochaosio/nochaos
+
+status:
+  class: processor
+  distributions: [oma]
+  stability:
+    alpha: [traces]
+  codeowners:
+    active: [apolzek]
+
+tests:
+  config:
+
+telemetry:
+  metrics:
+    processor_genaicost_spans_priced:
+      enabled: true
+      stability: alpha
+      description: Number of GenAI spans that received a cost.
+      unit: "{span}"
+      sum:
+        value_type: int
+        monotonic: true
+    processor_genaicost_spans_unpriced:
+      enabled: true
+      stability: alpha
+      description: Number of GenAI spans with token usage whose model has no price.
+      unit: "{span}"
+      sum:
+        value_type: int
+        monotonic: true

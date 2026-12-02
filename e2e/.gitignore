@@ -1,0 +1,3 @@
+/results/
+# Reports, logs and screenshots are written by each run, never committed.
+results*/

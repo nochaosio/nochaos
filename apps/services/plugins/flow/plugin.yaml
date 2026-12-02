@@ -1,0 +1,18 @@
+apiVersion: nochaos.io/plugin/v1
+id: flow
+name: Telemetry flow
+version: 0.1.0
+summary: Filter a slice of your telemetry, run Flink SQL on it and watch the output.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - stream-aggregation
+ui:
+    nav:
+        - group: explore
+          path: /flow
+          label: Telemetry flow
+tools:
+    - kafka
+    - flink

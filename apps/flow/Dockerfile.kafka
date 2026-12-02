@@ -1,0 +1,4 @@
+FROM apache/kafka:4.3.1
+USER root
+RUN mkdir -p /var/lib/flow-kafka && chown 1000:1000 /var/lib/flow-kafka
+USER 1000:1000

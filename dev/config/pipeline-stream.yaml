@@ -1,0 +1,37 @@
+# make dev STREAM=1: the pipeline also produces to Kafka like the gateway
+# collectors of a Kubernetes deployment, so the Flink jobs read
+# the same topics, records and x-tenant-id header. Merged over pipeline.yaml
+# (lists are replaced, so the three pipelines are repeated here).
+exporters:
+  kafka/traces:
+    brokers: [kafka:9092]
+    include_metadata_keys: [x-tenant-id]
+    traces: {topic: otlp.traces, encoding: otlp_proto, message_key_from_metadata_key: x-tenant-id}
+    producer: {compression: zstd, required_acks: -1, max_message_bytes: 8388608}
+    sending_queue: {enabled: true, queue_size: 1000}
+  kafka/metrics:
+    brokers: [kafka:9092]
+    include_metadata_keys: [x-tenant-id]
+    metrics: {topic: otlp.metrics, encoding: otlp_proto, message_key_from_metadata_key: x-tenant-id}
+    producer: {compression: zstd, required_acks: -1, max_message_bytes: 8388608}
+    sending_queue: {enabled: true, queue_size: 1000}
+  kafka/logs:
+    brokers: [kafka:9092]
+    include_metadata_keys: [x-tenant-id]
+    logs: {topic: otlp.logs, encoding: otlp_proto, message_key_from_metadata_key: x-tenant-id}
+    producer: {compression: zstd, required_acks: -1, max_message_bytes: 8388608}
+    sending_queue: {enabled: true, queue_size: 1000}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/tenant, batch]
+      exporters: [otlphttp/router, spanmetrics, kafka/traces]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/tenant, batch]
+      exporters: [otlphttp/router, kafka/metrics]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/tenant, transform/level, batch]
+      exporters: [otlphttp/router, kafka/logs]

@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector
+spec:
+  replicas: 2
+  template:
+    spec:
+      initContainers:
+        - name: wait-for-topics
+          image: apache/kafka:4.4.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --describe --topic otlp_logs >/dev/null 2>&1; do
+                echo waiting for Kafka topics; sleep 5
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsUser: 1000
+            capabilities:
+              drop: [ALL]
+      containers:
+        - name: collector
+          args: [--config=/etc/otelcol-oma/professional.yaml]

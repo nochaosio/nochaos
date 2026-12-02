@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 JS errors</title>
+<!--NOCHAOS-->
+<style>body { font: 16px system-ui, sans-serif; margin: 0; padding: 24px } button { margin: 4px; padding: 8px 12px }</style>
+</head>
+<body>
+  <h1>JavaScript errors</h1>
+  <p>
+    <button id="uncaught">Uncaught exception</button>
+    <button id="rejection">Rejected promise</button>
+    <button id="cerror">console.error ×2</button>
+    <button id="cwarn">console.warn</button>
+    <button id="caught">Caught error (try/catch)</button>
+    <button id="typeerr">TypeError (undefined.x)</button>
+  </p>
+  <pre id="log"></pre>
+  <script>
+    const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+    document.getElementById('uncaught').onclick = () => { log('uncaught'); setTimeout(() => { throw new Error('qa uncaught exception'); }); };
+    document.getElementById('rejection').onclick = () => { log('rejection'); Promise.reject(new Error('qa unhandled rejection')); };
+    document.getElementById('cerror').onclick = () => { log('console.error'); console.error('qa console error 1'); console.error('qa console error 2', { code: 42 }); };
+    document.getElementById('cwarn').onclick = () => { log('console.warn'); console.warn('qa console warn'); };
+    document.getElementById('caught').onclick = () => { try { throw new Error('qa caught'); } catch (e) { log('caught ' + e.message); } };
+    document.getElementById('typeerr').onclick = () => { log('typeerror'); setTimeout(() => { const o = undefined; return o.x; }); };
+  </script>
+</body>
+</html>

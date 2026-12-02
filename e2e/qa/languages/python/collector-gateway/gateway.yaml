@@ -1,0 +1,20 @@
+# Config do Get started (/setup?method=collector), com a chave e o endpoint
+# vindos do ambiente em vez de colados no arquivo. O app (python auto) manda
+# OTLP sem credencial para este collector, que encaminha com a chave.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+processors:
+  batch: { timeout: 1s }
+exporters:
+  otlphttp/nochaos:
+    endpoint: ${env:OOP_INGEST}
+    headers:
+      Authorization: "Bearer ${env:OOP_TOKEN}"
+service:
+  pipelines:
+    traces:  { receivers: [otlp], processors: [batch], exporters: [otlphttp/nochaos] }
+    metrics: { receivers: [otlp], processors: [batch], exporters: [otlphttp/nochaos] }
+    logs:    { receivers: [otlp], processors: [batch], exporters: [otlphttp/nochaos] }

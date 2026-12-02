@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 SPA</title>
+<!--NOCHAOS-->
+<style>body { font: 16px system-ui, sans-serif; margin: 0; padding: 24px } nav a { margin-right: 12px } main { min-height: 300px; padding: 16px; background: #eef }</style>
+</head>
+<body>
+  <nav><a href="/" data-link>Home</a><a href="/produtos" data-link>Products</a><a href="/produtos/42" data-link>Product 42</a><a href="/carrinho" data-link>Cart</a></nav>
+  <main id="app"></main>
+  <script>
+    // Client router like React Router's (history.pushState + popstate):
+    // changing route does NOT reload the page (soft navigation).
+    const views = {
+      '/': '<h1>Home</h1><p>Store front.</p>',
+      '/produtos': '<h1>Products</h1><ul><li>T-shirt</li><li>Mug</li><li>Cap</li></ul>',
+      '/produtos/42': '<h1>Product 42</h1><p>Blue T-shirt, R$ 79.00</p><button id="buy">Buy</button>',
+      '/carrinho': '<h1>Cart</h1><p>1 item</p>',
+    };
+    function render() { document.getElementById('app').innerHTML = views[location.pathname] || '<h1>404</h1>'; document.title = '05 SPA ' + location.pathname; }
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-link]');
+      if (!a) return;
+      e.preventDefault();
+      history.pushState({}, '', a.getAttribute('href'));
+      render();
+    });
+    window.addEventListener('popstate', render);
+    render();
+  </script>
+</body>
+</html>

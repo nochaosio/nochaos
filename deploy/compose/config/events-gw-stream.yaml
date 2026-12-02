@@ -1,0 +1,58 @@
+api:
+  enabled: true
+  address: 0.0.0.0:8686
+sources:
+  http:
+    type: http_server
+    address: 0.0.0.0:8080
+    path: /v1/events
+    strict_path: true
+    method: POST
+    headers:
+    - x-tenant-id
+    - x-oop-env
+    framing:
+      method: newline_delimited
+    decoding:
+      codec: json
+transforms:
+  shape:
+    type: remap
+    inputs:
+    - http
+    drop_on_abort: true
+    source: "tenant = string(.\"x-tenant-id\") ?? \"\"\nif !match(tenant, r'^[a-z][a-z0-9]{7}$')\
+      \ { abort }\nenv = string(.\"x-oop-env\") ?? \"production\"\nts = .timestamp\n\
+      del(.\"x-tenant-id\"); del(.\"x-oop-env\"); del(.path); del(.source_type); del(.timestamp)\n\
+      etype = string(.event_type) ?? string(.type) ?? \"event\"\nif length(etype)\
+      \ > 128 { etype = slice!(etype, 0, 128) }\nbody = .\n# The JSON column needs\
+      \ an object; the size check uses the serialized form.\nif length(encode_json(body))\
+      \ > 1048576 { abort }\n. = {\n  \"tenant_id\": tenant,\n  \"timestamp\": format_timestamp!(timestamp(ts)\
+      \ ?? now(), \"%Y-%m-%d %H:%M:%S%.3f\"),\n  \"event_type\": etype,\n  \"environment\"\
+      : env,\n  \"body\": body\n}\n"
+sinks:
+  router:
+    type: http
+    inputs:
+    - shape
+    uri: http://tenant-router:4318/v1/events
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    batch:
+      max_events: 2000
+      timeout_secs: 2
+    request:
+      retry_attempts: 30
+      timeout_secs: 30
+  kafka:
+    type: kafka
+    inputs:
+    - shape
+    bootstrap_servers: kafka:9092
+    topic: events.raw
+    key_field: tenant_id
+    encoding:
+      codec: json

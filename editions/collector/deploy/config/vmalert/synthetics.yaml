@@ -1,0 +1,18 @@
+groups:
+  - name: synthetics
+    rules:
+      - alert: EndpointDown
+        expr: max by (http_url) (httpcheck_status_ratio{http_status_class="2xx"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.http_url }} is not answering 2xx"
+
+      - alert: EndpointUnreachable
+        expr: max by (http_url, error_message) (httpcheck_error) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.http_url }} is unreachable: {{ $labels.error_message }}"

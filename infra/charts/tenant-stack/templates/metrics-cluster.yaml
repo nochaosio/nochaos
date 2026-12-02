@@ -1,0 +1,172 @@
+{{- /*
+metrics.mode cluster (docs/decisions.md D27): VictoriaMetrics cluster. vmstorage keeps every
+sample on replicationFactor nodes; vminsert and vmselect are stateless. vmauth
+answers on the usual "metrics:8428" with the single-node API (OTLP ingestion
+and Prometheus queries), so tenant-router, the API, the alerter and Grafana do
+not know which mode a tenant runs.
+*/ -}}
+{{- if eq .Values.metrics.mode "cluster" }}
+{{- $v := .Values -}}
+{{- $nodes := int $v.metrics.storageNodes -}}
+{{- $auth := `unauthorized_user:
+  url_map:
+    - src_paths: ["/opentelemetry/.+", "/api/v1/write", "/api/v1/import.*"]
+      url_prefix: "http://vminsert:8480/insert/0/"
+    - src_paths: ["/api/v1/.+", "/federate"]
+      url_prefix: "http://vmselect:8481/select/0/prometheus/"
+` -}}
+{{- $insert := list -}}{{- $select := list -}}
+{{- range $i := until $nodes }}
+{{- $insert = append $insert (printf "vmstorage-%d.vmstorage:8400" $i) -}}
+{{- $select = append $select (printf "vmstorage-%d.vmstorage:8401" $i) -}}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmstorage
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: vmstorage}
+  ports: [{name: http, port: 8482}, {name: vminsert, port: 8400}, {name: vmselect, port: 8401}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vmstorage
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  serviceName: vmstorage
+  replicas: {{ $nodes }}
+  podManagementPolicy: Parallel
+  selector: {matchLabels: {app: vmstorage}}
+  template:
+    metadata:
+      labels: {app: vmstorage, oop.io/role: storage, oop.io/tenant: {{ $v.tenant | quote }}}
+      annotations: {oop.io/scrape: "true", oop.io/port: "8482", oop.io/job: "tenant-metrics"}
+    spec:
+      {{- include "ts.podSecurity" (dict) | nindent 6 }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm: {topologyKey: kubernetes.io/hostname, labelSelector: {matchLabels: {app: vmstorage}}}
+      containers:
+        - name: vmstorage
+          image: {{ $v.images.vmstorage }}
+          args:
+            - -storageDataPath=/data
+            - -retentionPeriod={{ int $v.retention.metrics.days }}d
+            - -storage.maxHourlySeries={{ int $v.metrics.maxHourlySeries }}
+            - -storage.maxDailySeries={{ int $v.metrics.maxDailySeries }}
+            - -dedup.minScrapeInterval=60s
+            - -memory.allowedPercent=50
+          ports: [{containerPort: 8482}, {containerPort: 8400}, {containerPort: 8401}]
+          readinessProbe: {httpGet: {path: /health, port: 8482}, periodSeconds: 5}
+          resources: {requests: {memory: 64Mi, cpu: 20m}, limits: {memory: 384Mi, cpu: 500m}}
+          {{- include "ts.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ $v.storageClass }}
+        resources: {requests: {storage: {{ include "ts.volume" (int64 $v.retention.metrics.bytes) }}}}
+{{- range $c := list
+  (dict "name" "vminsert" "port" 8480 "image" $v.images.vminsert
+        "args" (list (printf "-storageNode=%s" (join "," $insert)) (printf "-replicationFactor=%d" (int $v.metrics.replicationFactor))
+                     "-opentelemetry.usePrometheusNaming" "-memory.allowedPercent=50"))
+  (dict "name" "vmselect" "port" 8481 "image" $v.images.vmselect
+        "args" (list (printf "-storageNode=%s" (join "," $select)) (printf "-replicationFactor=%d" (int $v.metrics.replicationFactor))
+                     "-dedup.minScrapeInterval=60s" "-search.maxConcurrentRequests=4" "-memory.allowedPercent=50")) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "ts.labels" $ | nindent 4 }}
+spec:
+  selector: {app: {{ $c.name }}}
+  ports: [{name: http, port: {{ $c.port }}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "ts.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: {{ $c.name }}}}
+  template:
+    metadata:
+      labels: {app: {{ $c.name }}, oop.io/tenant: {{ $v.tenant | quote }}}
+    spec:
+      {{- include "ts.podSecurity" (dict) | nindent 6 }}
+      containers:
+        - name: {{ $c.name }}
+          image: {{ $c.image }}
+          args:
+            - -httpListenAddr=:{{ $c.port }}
+            {{- range $c.args }}
+            - {{ . }}
+            {{- end }}
+          ports: [{containerPort: {{ $c.port }}}]
+          readinessProbe: {httpGet: {path: /health, port: {{ $c.port }}}, periodSeconds: 5}
+          resources: {requests: {memory: 32Mi, cpu: 20m}, limits: {memory: 256Mi, cpu: 500m}}
+          {{- include "ts.containerSecurity" $ | nindent 10 }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vmauth
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+data:
+  auth.yml: |
+    {{- $auth | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metrics
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  selector: {app: metrics}
+  ports: [{name: http, port: 8428}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metrics
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: metrics}}
+  template:
+    metadata:
+      labels: {app: metrics, oop.io/role: storage, oop.io/tenant: {{ $v.tenant | quote }}}
+      annotations:
+        checksum/config: {{ $auth | sha256sum | trunc 12 }}
+    spec:
+      {{- include "ts.podSecurity" (dict) | nindent 6 }}
+      containers:
+        - name: vmauth
+          image: {{ $v.images.vmauth }}
+          args: [-httpListenAddr=:8428, -auth.config=/etc/vmauth/auth.yml]
+          ports: [{containerPort: 8428}]
+          readinessProbe: {httpGet: {path: /health, port: 8428}, periodSeconds: 5}
+          resources: {requests: {memory: 16Mi, cpu: 10m}, limits: {memory: 64Mi, cpu: 200m}}
+          {{- include "ts.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: config, mountPath: /etc/vmauth}]
+      volumes: [{name: config, configMap: {name: vmauth}}]
+{{- end }}

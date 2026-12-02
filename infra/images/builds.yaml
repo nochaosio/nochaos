@@ -1,0 +1,13 @@
+# Our own images (oop/*) and their build contexts, relative to the repository
+# root. scripts/dev.sh builds them for make dev; scripts/registry-images.sh
+# keeps the same list for CI and releases.
+own_images:
+  - {name: "oop/services:dev", context: apps/services}
+  # The portal image also builds the browser SDK (apps/sdk-browser) and serves it at /sdk/.
+  - {name: "oop/portal:dev", context: apps, dockerfile: apps/portal/Dockerfile}
+  - {name: "oop/grafana:dev", context: infra/images/grafana}
+  - {name: "oop/jaeger-ui:dev", context: infra/images/jaeger-ui}
+  - {name: "oop/flink-jobs:dev", context: apps/flink-jobs}
+  # Telemetry Flow lab (module flow, apps/flow).
+  - {name: "oop/flow:dev", context: apps/flow}
+  - {name: "oop/flow-generator:dev", context: apps/flow/telemetrygen}

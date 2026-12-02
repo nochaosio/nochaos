@@ -1,0 +1,63 @@
+# Accepted Trivy findings (scan-source in .github/workflows/ci.yml), each with
+# its reason. Trivy ignores by check id and file, not by resource, so every
+# entry names the resources it covers; a new resource in one of these files
+# must meet the check or be added here on purpose. Sample apps of the e2e
+# tests are skipped in trivy.yaml.
+misconfigurations:
+  # Kustomize strategic-merge patches: scanned alone they have no security
+  # context, but they are merged onto base/collector.yaml, which sets
+  # runAsNonRoot, a read-only root filesystem and drops every capability.
+  - id: KSV-0014
+    paths:
+      - editions/collector/deploy/kubernetes/components/intermediate/collector-patch.yaml
+      - editions/collector/deploy/kubernetes/components/professional/collector-patch.yaml
+    statement: patches merged onto base/collector.yaml, which is read-only
+  - id: KSV-0118
+    paths:
+      - editions/collector/deploy/kubernetes/components/intermediate/collector-patch.yaml
+      - editions/collector/deploy/kubernetes/components/professional/collector-patch.yaml
+    statement: patches merged onto base/collector.yaml, which sets the security context
+  # Grafana and Kafka write to paths inside their images (plugins, logs,
+  # temporary files). They run as non-root with every capability dropped.
+  - id: KSV-0014
+    paths:
+      - editions/collector/deploy/kubernetes/base/grafana.yaml
+      - editions/collector/deploy/kubernetes/components/professional/kafka.yaml
+    statement: Grafana and Kafka write inside their images; non-root, no capabilities
+  # tenant-stack is rendered to Docker Compose only (make dev and the
+  # deploy/compose stack). Kubernetes installations use the charts in
+  # deploy/helm.
+  - id: KSV-0014
+    paths:
+      - infra/charts/tenant-stack/templates/events.yaml
+      - infra/charts/tenant-stack/templates/grafana.yaml
+      - infra/charts/tenant-stack/templates/jaeger.yaml
+      - infra/charts/tenant-stack/templates/storage.yaml
+    statement: rendered to Docker Compose only; Kubernetes uses the deploy/helm charts
+  # deploy/helm: the third-party stores and tools (PostgreSQL, Redis, Garage,
+  # Mailpit, ClickHouse, Grafana, Jaeger UI's asset step, VictoriaMetrics,
+  # VictoriaLogs, VictoriaTraces, Kafka, Flink) write inside their images
+  # (pid files, temporary files, plugins). They run non-root under the
+  # Pod Security restricted profile, every capability dropped. Our own
+  # workloads (Go services, portal, pipeline, flagd) are read-only.
+  # Read-only roots with emptyDir mounts for each of them: issue #47.
+  - id: KSV-0014
+    paths:
+      - deploy/helm/nochaos-platform/templates/garage.yaml
+      - deploy/helm/nochaos-platform/templates/mailpit.yaml
+      - deploy/helm/nochaos-platform/templates/postgres.yaml
+      - deploy/helm/nochaos-platform/templates/redis.yaml
+      - deploy/helm/nochaos-stores/templates/events.yaml
+      - deploy/helm/nochaos-stores/templates/grafana.yaml
+      - deploy/helm/nochaos-stores/templates/jaeger.yaml
+      - deploy/helm/nochaos-stores/templates/victoria.yaml
+      - deploy/helm/nochaos-stream/templates/flink.yaml
+      - deploy/helm/nochaos-stream/templates/kafka.yaml
+    statement: third-party stores write inside their images; non-root, restricted Pod Security, no capabilities
+  # Garage for Compose (make dev and deploy/compose): root on purpose, the
+  # objstore volumes are owned by root (see the Dockerfile).
+  - id: DS-0002
+    paths:
+      - dev/garage/Dockerfile
+      - deploy/compose/objstore/Dockerfile
+    statement: Compose only; existing objstore volumes are owned by root

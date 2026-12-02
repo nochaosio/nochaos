@@ -1,0 +1,77 @@
+{{- /*
+VictoriaMetrics single-node (metrics.mode single), VictoriaLogs and VictoriaTraces,
+one StatefulSet each. Service names and ports are the contract in apps/services/internal/backends.
+*/ -}}
+{{- $v := .Values -}}
+{{- $components := list
+  (dict "name" "logs" "port" 9428 "image" $v.images.logs "ret" $v.retention.logs "mem" "256Mi"
+        "args" (list (printf "-retentionPeriod=%dd" (int $v.retention.logs.days))
+                     (printf "-retention.maxDiskSpaceUsageBytes=%d" (int64 $v.retention.logs.bytes))
+                     "-memory.allowedPercent=50"))
+  (dict "name" "traces" "port" 10428 "image" $v.images.traces "ret" $v.retention.traces "mem" $v.tracesMemory
+        "args" (list (printf "-retentionPeriod=%dd" (int $v.retention.traces.days))
+                     (printf "-retention.maxDiskSpaceUsageBytes=%d" (int64 $v.retention.traces.bytes))
+                     "-memory.allowedPercent=50"
+                     "-servicegraph.enableTask=true" "-servicegraph.taskInterval=30s" "-servicegraph.taskLookbehind=1m"))
+-}}
+{{- if ne $v.metrics.mode "cluster" }}
+{{- /* metrics.mode single: VictoriaMetrics single-node. cluster: metrics-cluster.yaml. */ -}}
+{{- $components = prepend $components (dict "name" "metrics" "port" 8428 "image" $v.images.metrics "ret" $v.retention.metrics "mem" "256Mi"
+        "args" (list (printf "-retentionPeriod=%dd" (int $v.retention.metrics.days))
+                     "-dedup.minScrapeInterval=60s"
+                     (printf "-storage.maxHourlySeries=%d" (int $v.metrics.maxHourlySeries))
+                     (printf "-storage.maxDailySeries=%d" (int $v.metrics.maxDailySeries))
+                     "-opentelemetry.usePrometheusNaming" "-memory.allowedPercent=50" "-search.maxConcurrentRequests=4")) }}
+{{- end }}
+{{- range $c := $components }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "ts.labels" $ | nindent 4 }}
+spec:
+  selector: {app: {{ $c.name }}}
+  ports: [{name: http, port: {{ $c.port }}}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "ts.labels" $ | nindent 4 }}
+spec:
+  serviceName: {{ $c.name }}
+  replicas: 1
+  selector: {matchLabels: {app: {{ $c.name }}}}
+  template:
+    metadata:
+      labels: {app: {{ $c.name }}, oop.io/role: storage, oop.io/tenant: {{ $.Values.tenant | quote }}}
+      annotations: {oop.io/scrape: "true", oop.io/port: "{{ $c.port }}", oop.io/job: "tenant-{{ $c.name }}"}
+    spec:
+      {{- include "ts.podSecurity" (dict) | nindent 6 }}
+      containers:
+        - name: {{ $c.name }}
+          image: {{ $c.image }}
+          args:
+            - -storageDataPath=/data
+            - -httpListenAddr=:{{ $c.port }}
+            {{- range $c.args }}
+            - {{ . }}
+            {{- end }}
+          ports: [{containerPort: {{ $c.port }}}]
+          readinessProbe: {httpGet: {path: /health, port: {{ $c.port }}}, periodSeconds: 5}
+          resources: {requests: {memory: 64Mi, cpu: 20m}, limits: {memory: {{ $c.mem }}, cpu: 500m}}
+          {{- include "ts.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        volumeMode: Filesystem
+        storageClassName: {{ $.Values.storageClass }}
+        resources: {requests: {storage: {{ include "ts.volume" (int64 $c.ret.bytes) }}}}
+{{- end }}

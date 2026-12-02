@@ -1,0 +1,52 @@
+# Fluent Bit 4: a tailed application log and a syslog listener, shipped as
+# OTLP/HTTP logs with service.name set on the resource.
+service:
+  flush: 1
+  log_level: info
+  parsers_file: /fluent-bit/etc/parsers.conf
+parsers:
+  - name: kv
+    format: regex
+    regex: '^(?<time>\S+) level=(?<level>\S+) msg="(?<message>[^"]*)"$'
+pipeline:
+  inputs:
+    - name: tail
+      path: /var/log/app/app.log
+      read_from_head: true
+      refresh_interval: 1
+      parser: kv
+      tag: app
+      processors:
+        logs:
+          - name: opentelemetry_envelope
+          - name: content_modifier
+            context: otel_resource_attributes
+            action: upsert
+            key: service.name
+            value: ${SVC}-file
+    - name: syslog
+      mode: udp
+      listen: 0.0.0.0
+      port: 5140
+      parser: syslog-rfc5424
+      tag: syslog
+      processors:
+        logs:
+          - name: opentelemetry_envelope
+          - name: content_modifier
+            context: otel_resource_attributes
+            action: upsert
+            key: service.name
+            value: ${SVC}-syslog
+  outputs:
+    - name: opentelemetry
+      match: '*'
+      host: ${OOP_INGEST_HOST}
+      port: 443
+      tls: on
+      tls.verify: on
+      logs_uri: /v1/logs
+      header: Authorization Bearer ${OOP_KEY}
+      logs_body_key: message
+      logs_body_key_attributes: true
+      logs_severity_text_message_key: level

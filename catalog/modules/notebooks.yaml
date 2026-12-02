@@ -1,0 +1,37 @@
+id: notebooks
+name: Notebooks
+summary: Investigation notebooks with markdown cells next to live query cells.
+flag_default: false
+menu:
+  - {group: Dashboards, label: Notebooks, path: /notebooks}
+portal:
+  - apps/portal/src/pages/Notebooks.jsx
+  - apps/portal/src/lib/gaps.js
+backend:
+  - apps/services/internal/api/gap_notebooks.go
+  - apps/services/plugins/notebooks/plugin.yaml
+binaries: [apps/services/cmd/api]
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [notebooks]
+  stores: []
+tools: [postgresql]
+depends_on: [dashboards]
+tests:
+  unit:
+    - apps/services/internal/api/gap_test.go
+    - apps/services/internal/api/gap_integration_test.go
+    - apps/portal/src/lib/gaps.test.js
+  e2e: []
+docs:
+  internal: docs/modules/notebooks.md
+  topic: [docs/gaps.md, docs/modules.md, docs/config-as-code.md]
+maturity:
+  score: null
+  assessed: null
+  left:
+    - no end-to-end suite under e2e/suites
+    - list decodes every notebook of the account on each call
+    - no version history, last save wins
+migration_step: 1

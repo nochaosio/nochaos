@@ -1,0 +1,23 @@
+apiVersion: nochaos.io/plugin/v1
+id: anomalies
+name: Anomalies
+version: 0.1.0
+summary: 'Every service watched without rules: unusual throughput, errors, latency, silence or volume.'
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - metrics-store
+        - logs-store
+api:
+    - method: GET
+      path: /api/anomalies
+      access: read
+ui:
+    nav:
+        - group: respond
+          path: /anomalies
+          label: Anomalies
+tools:
+    - victoriametrics
+    - victorialogs

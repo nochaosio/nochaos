@@ -1,0 +1,58 @@
+id: dashboards
+name: Dashboards
+summary: Native dashboards on a grid with PromQL and query-language panels, stars and version history; core, no flag.
+flag_default: none
+menu:
+  - {group: Dashboards, label: Dashboards, path: /dashboards}
+portal:
+  - apps/portal/src/pages/Dashboards.jsx
+  - apps/portal/src/components/dashboards
+  - apps/portal/src/lib/boards.js
+  - apps/portal/src/lib/panels.js
+  - apps/portal/src/lib/grid.js
+  - apps/portal/src/lib/formula.js
+  - apps/portal/src/lib/oqlbuild.js
+  - apps/portal/src/lib/promql.js
+  - apps/portal/src/lib/dashboards.js
+backend:
+  - apps/services/internal/api/dashboards.go
+  - apps/services/internal/api/dashboards_layout.go
+  - apps/services/internal/api/dashboards_versions.go
+  - apps/services/internal/oql
+binaries: [apps/services/cmd/api]
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [dashboards, dashboard_stars, dashboard_versions]
+  stores: [victoriametrics, victorialogs, victoriatraces, clickhouse]
+tools: [postgresql, victoriametrics, victorialogs, victoriatraces, clickhouse, grafana]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/dashboards_test.go
+    - apps/services/internal/api/dashboards_layout_test.go
+    - apps/services/internal/api/dashboards_freedom_test.go
+    - apps/services/internal/api/dashboards_integration_test.go
+    - apps/services/internal/oql/oql_test.go
+    - apps/services/internal/oql/advanced_test.go
+    - apps/services/internal/oql/envlist_test.go
+    - apps/services/internal/oql/freedom_test.go
+    - apps/portal/src/lib/boards.test.js
+    - apps/portal/src/lib/boards-freedom.test.js
+    - apps/portal/src/lib/panels.test.js
+    - apps/portal/src/lib/grid.test.js
+    - apps/portal/src/lib/formula.test.js
+    - apps/portal/src/lib/oqlbuild.test.js
+  e2e: [e2e/suites/dashboards/test.mjs]
+docs:
+  internal: docs/modules/dashboards.md
+  topic: [docs/dashboards.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - formulas only on time series
+    - no drag between rows
+    - no flag and no manifest yet
+    - query limit is per API replica
+migration_step: 0

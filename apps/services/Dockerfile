@@ -1,0 +1,13 @@
+# One image with every Go binary (docs/decisions.md D8). The command picks the service.
+FROM golang:1.27.4-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/...
+
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=build /out/ /usr/local/bin/
+# Numeric (distroless "nonroot"), so Kubernetes can enforce runAsNonRoot.
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/api"]

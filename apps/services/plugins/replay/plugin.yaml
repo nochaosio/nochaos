@@ -1,0 +1,33 @@
+apiVersion: nochaos.io/plugin/v1
+id: replay
+name: Session replay
+version: 0.1.0
+summary: Recordings of browser sessions, played back next to their signals.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - object-store
+    plugins:
+        - rum
+flag:
+    default: true
+api:
+    - method: DELETE
+      path: /api/sessions/{id}/share/{link}
+      access: write
+    - method: GET
+      path: /api/sessions/{id}/chunks/{seq}
+      access: read
+    - method: GET
+      path: /api/sessions/{id}/events
+      access: read
+    - method: GET
+      path: /api/sessions/{id}/share
+      access: read
+    - method: POST
+      path: /api/sessions/{id}/share
+      access: write
+tools:
+    - rrweb
+    - garage

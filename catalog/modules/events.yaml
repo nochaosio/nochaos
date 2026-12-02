@@ -1,0 +1,50 @@
+id: events
+name: Events
+summary: Business events sent as JSON lines, stored in the tenant's ClickHouse, with search, facets, a histogram and a read-only SQL console.
+flag_default: true
+menu:
+  - {group: Explore, label: Events, path: /events}
+portal:
+  - apps/portal/src/pages/Events.jsx
+  - apps/portal/src/lib/events.js
+  - apps/portal/src/components/QueryInput.jsx
+  - apps/portal/src/lib/autocomplete.js
+backend:
+  - apps/services/internal/api/telemetry_events.go
+  - apps/services/internal/api/telemetry_events_trim.go
+  - apps/services/internal/api/telemetry_routes.go
+  - apps/services/internal/api/account.go
+  - apps/services/internal/api/jobs.go
+  - apps/services/internal/router
+  - apps/services/internal/envs
+  - apps/services/plugins/events/plugin.yaml
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/tenant-router
+  - apps/services/cmd/authz
+jobs: [events-ready, trim-events]
+flink_jobs: []
+storage:
+  postgres_tables: []
+  stores: [clickhouse, kafka, redis]
+tools: [clickhouse, vector, kafka]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/telemetry_events_test.go
+    - apps/services/internal/api/telemetry_events_trim_test.go
+    - apps/services/internal/router/router_test.go
+    - apps/portal/src/lib/events.test.js
+  e2e:
+    - e2e/suites/events
+docs:
+  internal: docs/modules/events.md
+  topic: [docs/architecture.md, docs/modules.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - "Raw ClickHouse errors reach the user"
+    - "On/off handler (POST /api/events) lives in the account code (seen in code)"
+    - "Facets run five statements in sequence (seen in code)"
+migration_step: 1

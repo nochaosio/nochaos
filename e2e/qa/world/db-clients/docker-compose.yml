@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: shop, POSTGRES_USER: shop, POSTGRES_PASSWORD: shop }
+    volumes: ["./init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    mem_limit: 256m
+  redis:
+    image: redis:8-alpine
+    mem_limit: 64m
+  app:
+    build: .
+    command: ["opentelemetry-instrument", "python", "app.py"]
+    environment:
+      OTEL_SERVICE_NAME: "tw-db-${RUN_ID}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OOP_INGEST}"
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer ${OOP_KEY}"
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=production"
+    depends_on: [postgres, redis]
+    restart: "no"

@@ -1,0 +1,37 @@
+apiVersion: nochaos.io/plugin/v1
+id: infrastructure
+name: Infrastructure
+version: 0.1.0
+summary: 'Hosts and Kubernetes: CPU, memory, disk, network, nodes, pods and workloads.'
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - metrics-store
+flag:
+    default: true
+api:
+    - method: GET
+      path: /api/infra/hosts
+      access: read
+    - method: GET
+      path: /api/infra/hosts/{host}
+      access: read
+    - method: GET
+      path: /api/infra/kubernetes
+      access: read
+ui:
+    nav:
+        - group: infrastructure
+          path: /infrastructure/hosts
+          label: Hosts
+        - group: infrastructure
+          path: /infrastructure/kubernetes
+          label: Kubernetes
+mcpTools:
+    - get_host
+    - get_kubernetes
+    - list_hosts
+tools:
+    - victoriametrics
+    - opentelemetry-collector

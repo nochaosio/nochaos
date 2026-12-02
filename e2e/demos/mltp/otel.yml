@@ -1,0 +1,37 @@
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+      http: {endpoint: 0.0.0.0:4318}
+  loki:
+    protocols:
+      http: {endpoint: 0.0.0.0:3100}
+    use_incoming_timestamp: true
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: mythical
+          scrape_interval: 60s
+          static_configs:
+            - targets: ['mythical-server:4000', 'mythical-requester:4001', 'mythical-recorder:4002']
+processors:
+  batch: {}
+  # The Loki push API carries service_name and level as stream labels: the loki
+  # receiver puts them on each record; promote them to the resource and severity.
+  transform/logs:
+    log_statements:
+      - context: log
+        statements:
+          - set(resource.attributes["service.name"], log.attributes["service_name"]) where log.attributes["service_name"] != nil
+          - set(log.severity_text, ToUpperCase(log.attributes["level"])) where log.attributes["level"] != nil
+exporters:
+  debug: {}
+  otlp_grpc/oma:
+    endpoint: ingest.nochaos.io:443
+    compression: gzip
+    headers: {authorization: "Bearer ${env:NOCHAOS_TOKEN}"}
+service:
+  pipelines:
+    traces: {receivers: [otlp], processors: [batch], exporters: [otlp_grpc/oma]}
+    metrics: {receivers: [otlp, prometheus], processors: [batch], exporters: [otlp_grpc/oma]}
+    logs: {receivers: [otlp, loki], processors: [transform/logs, batch], exporters: [otlp_grpc/oma]}

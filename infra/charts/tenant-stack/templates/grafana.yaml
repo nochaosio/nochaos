@@ -1,0 +1,161 @@
+{{- /*
+Tenant Grafana, embedded in the portal under /grafana/ (docs/architecture.md#embedded-grafana-and-traces-without-per-tenant-dns).
+auth.proxy trusts X-WEBAUTH-USER, which only the portal BFF can send
+(NetworkPolicy allow-portal-bff). Datasources are provisioned read-only.
+*/ -}}
+{{- define "ts.grafanaDatasources" -}}
+apiVersion: 1
+deleteDatasources:
+  - {name: Events, orgId: 1}
+datasources:
+  - name: Metrics
+    uid: metrics
+    type: prometheus
+    url: http://metrics:8428
+    isDefault: true
+    editable: false
+    jsonData: {timeInterval: 15s, httpMethod: POST}
+  - name: Logs
+    uid: logs
+    type: victoriametrics-logs-datasource
+    url: http://logs:9428
+    editable: false
+    jsonData:
+      derivedFields:
+        - {name: trace_id, matcherType: label, matcherRegex: trace_id, datasourceUid: traces, url: "$${__value.raw}"}
+        # The same trace in the portal (waterfall, logs and metrics together);
+        # traceId is what logback/log4j MDC and pino write.
+        - {name: Open trace, matcherType: label, matcherRegex: trace_id, url: "/traces/$${__value.raw}", urlDisplayLabel: "Open in nochaos", targetBlank: true}
+        - {name: traceId, matcherType: label, matcherRegex: traceId, url: "/traces/$${__value.raw}", urlDisplayLabel: "Open in nochaos", targetBlank: true}
+  - name: Traces
+    uid: traces
+    type: jaeger
+    url: http://traces:10428/select/jaeger
+    editable: false
+    jsonData:
+      tracesToLogsV2: {datasourceUid: logs, filterByTraceID: true, spanStartTimeShift: "-5m", spanEndTimeShift: "5m"}
+      tracesToMetrics: {datasourceUid: metrics}
+  {{- if .Values.events.enabled }}
+  - name: Events
+    uid: events
+    type: grafana-clickhouse-datasource
+    editable: false
+    jsonData: {host: events, port: 8123, protocol: http, username: grafana, defaultDatabase: oop}
+  {{- end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+data:
+  datasources.yaml: |
+    {{- include "ts.grafanaDatasources" . | nindent 4 }}
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - {name: oop, folder: "nochaos", type: file, disableDeletion: true, allowUiUpdates: false, options: {path: /var/lib/grafana/dashboards}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+data:
+  red.json: |
+{{ .Files.Get "files/red-dashboard.json" | indent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  selector: {app: grafana}
+  ports: [{name: http, port: 3000}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: grafana
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  serviceName: grafana
+  replicas: 1
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata:
+      labels: {app: grafana, oop.io/tenant: {{ .Values.tenant | quote }}}
+      annotations:
+        # Any change to the datasources or the dashboard restarts Grafana:
+        # it reads provisioning only at startup.
+        checksum/provisioning: {{ printf "%v%v" (include "ts.grafanaDatasources" .) (.Files.Get "files/red-dashboard.json") | sha256sum | trunc 16 }}
+    spec:
+      {{- include "ts.podSecurity" (dict "uid" 472 "gid" 472) | nindent 6 }}
+      initContainers:
+        # Seed a pre-migrated database (infra/images/grafana) on first start.
+        - name: seed-db
+          image: {{ .Values.images.grafana }}
+          command: [/bin/sh, -c, "[ -f /var/lib/grafana/grafana.db ] || cp /usr/share/grafana-seed/grafana.db /var/lib/grafana/grafana.db"]
+          resources: {requests: {memory: 16Mi, cpu: 10m}, limits: {memory: 64Mi, cpu: 200m}}
+          {{- include "ts.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: data, mountPath: /var/lib/grafana}]
+      containers:
+        - name: grafana
+          image: {{ .Values.images.grafana }}
+          env:
+            - {name: GF_SERVER_ROOT_URL, value: "{{ .Values.publicURL }}/grafana/"}
+            - {name: GF_SERVER_SERVE_FROM_SUB_PATH, value: "true"}
+            - {name: GF_AUTH_PROXY_ENABLED, value: "true"}
+            - {name: GF_AUTH_PROXY_HEADER_NAME, value: X-WEBAUTH-USER}
+            - {name: GF_AUTH_PROXY_HEADER_PROPERTY, value: username}
+            - {name: GF_AUTH_PROXY_AUTO_SIGN_UP, value: "true"}
+            - {name: GF_AUTH_DISABLE_LOGIN_FORM, value: "true"}
+            - {name: GF_AUTH_DISABLE_SIGNOUT_MENU, value: "true"}
+            - {name: GF_USERS_AUTO_ASSIGN_ORG_ROLE, value: Editor}
+            # The BFF sends the role: Editor for customers, Viewer for the public demo.
+            - {name: GF_AUTH_PROXY_HEADERS, value: "Role:X-WEBAUTH-ROLE"}
+            - {name: GF_USERS_VIEWERS_CAN_EDIT, value: "true"}
+            - {name: GF_USERS_ALLOW_SIGN_UP, value: "false"}
+            - {name: GF_USERS_ALLOW_ORG_CREATE, value: "false"}
+            - {name: GF_SECURITY_ALLOW_EMBEDDING, value: "true"}
+            - {name: GF_SECURITY_COOKIE_SECURE, value: "true"}
+            - {name: GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION, value: "true"}
+            - {name: GF_PLUGIN_ADMIN_ENABLED, value: "false"}
+            - {name: GF_PLUGINS_PLUGIN_CATALOG_HIDDEN_PLUGINS, value: "*"}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false"}
+            - {name: GF_NEWS_NEWS_FEED_ENABLED, value: "false"}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/red.json}
+            - {name: GF_LOG_LEVEL, value: warn}
+            # Let the Go GC work harder before the container limit is reached.
+            - {name: GOMEMLIMIT, value: 520MiB}
+          ports: [{containerPort: 3000}]
+          # First start runs every database migration; the PVC keeps them for later restarts.
+          startupProbe: {httpGet: {path: /grafana/api/health, port: 3000}, periodSeconds: 5, failureThreshold: 120}
+          readinessProbe: {httpGet: {path: /grafana/api/health, port: 3000}, periodSeconds: 10, timeoutSeconds: 5, failureThreshold: 3}
+          # Measured: ~225 MiB idle, OOM at 384 MiB under Explore load (Grafana 13).
+          resources: {requests: {memory: 256Mi, cpu: 50m}, limits: {memory: 640Mi, cpu: "1"}}
+          {{- include "ts.containerSecurity" . | nindent 10 }}
+          volumeMounts:
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/datasources/oop.yaml, subPath: datasources.yaml}
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/dashboards/oop.yaml, subPath: dashboards.yaml}
+            - {name: dashboards, mountPath: /var/lib/grafana/dashboards}
+            - {name: data, mountPath: /var/lib/grafana}
+      volumes:
+        - {name: provisioning, configMap: {name: grafana-provisioning}}
+        - {name: dashboards, configMap: {name: grafana-dashboards}}
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        volumeMode: Filesystem
+        storageClassName: {{ .Values.storageClass }}
+        resources: {requests: {storage: 512Mi}}

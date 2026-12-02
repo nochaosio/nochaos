@@ -1,0 +1,126 @@
+# make dev entry point: the same two hosts as the gateway of a Kubernetes
+# deployment, on plain HTTP and separate ports.
+#   :8080  app    /api, /grafana, /jaeger, /flow-lab -> api; the rest -> portal
+#   :4318  ingest OTLP gRPC and HTTP, /v1/events, /v1/rum (browser SDK, with
+#          CORS answered before authz); every request checked by authz
+static_resources:
+  listeners:
+    - name: app
+      address: {socket_address: {address: 0.0.0.0, port_value: 8080}}
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: app
+                # Slow clients (slowloris), the same limits as a Kubernetes
+                # deployment's gateway: headers
+                # within 10 s, the whole request within 60 s, idle connections
+                # closed after 15 min.
+                request_headers_timeout: 10s
+                request_timeout: 60s
+                common_http_protocol_options: {idle_timeout: 900s}
+                # Append the peer Envoy accepted the connection from to
+                # X-Forwarded-For and trust nothing a client sent: the API
+                # reads the entry Envoy appended (CLIENT_IP_XFF_HOPS=1), so a
+                # forged header cannot pick the address of the login lockout
+                # and the audit log. Envoy Gateway does the same in the cluster.
+                use_remote_address: true
+                xff_num_trusted_hops: 0
+                upgrade_configs: [{upgrade_type: websocket}]
+                route_config:
+                  virtual_hosts:
+                    - name: app
+                      domains: ["*"]
+                      routes:
+                        - {match: {path: /mcp}, route: {cluster: mcp, timeout: 60s}}
+                        - {match: {prefix: /api/}, route: {cluster: api, timeout: 0s}}
+                        - {match: {prefix: /grafana/}, route: {cluster: api, timeout: 0s}}
+                        - {match: {prefix: /jaeger/}, route: {cluster: api}}
+                        - {match: {prefix: /flow-lab/}, route: {cluster: api, timeout: 60s}}
+                        - {match: {prefix: /}, route: {cluster: portal}}
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config: {"@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router}
+    - name: ingest
+      address: {socket_address: {address: 0.0.0.0, port_value: 4318}}
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: ingest
+                # Slow clients (slowloris), the same limits as a Kubernetes
+                # deployment's gateway: headers
+                # within 10 s, the whole request within 60 s, idle connections
+                # closed after 15 min.
+                request_headers_timeout: 10s
+                request_timeout: 60s
+                common_http_protocol_options: {idle_timeout: 900s}
+                use_remote_address: true # as on the app listener
+                xff_num_trusted_hops: 0
+                codec_type: AUTO # OTLP/HTTP and gRPC (h2c) on the same port
+                # x-tenant-id and x-oop-env sent by a client are overwritten by
+                # the authz answer (allowed_upstream_headers), as in the cluster.
+                route_config:
+                  virtual_hosts:
+                    - name: ingest
+                      domains: ["*"]
+                      routes:
+                        - {match: {prefix: /opentelemetry.proto.collector., grpc: {}}, route: {cluster: pipeline-grpc}}
+                        - {match: {path: /v1/events}, route: {cluster: events-gw}}
+                        # Browser sessions: the cors filter answers the preflight
+                        # (no key on it) before ext_authz sees the request.
+                        - match: {prefix: /v1/rum/}
+                          route: {cluster: rum-collector, timeout: 30s}
+                          typed_per_filter_config:
+                            envoy.filters.http.cors:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy
+                              allow_origin_string_match: [{safe_regex: {regex: ".*"}}]
+                              allow_methods: "POST, GET, OPTIONS"
+                              allow_headers: "authorization, content-type, content-encoding"
+                              max_age: "600"
+                        - {match: {path: /v1/traces}, route: {cluster: pipeline-http}}
+                        - {match: {path: /v1/metrics}, route: {cluster: pipeline-http}}
+                        - {match: {path: /v1/logs}, route: {cluster: pipeline-http}}
+                http_filters:
+                  - name: envoy.filters.http.cors
+                    typed_config: {"@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors}
+                  - name: envoy.filters.http.ext_authz
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+                      transport_api_version: V3
+                      failure_mode_allow: false
+                      # Like the gateway of a Kubernetes deployment:
+                      # authz slow or down is a 503 that OTLP exporters retry, never
+                      # the default 403, which they treat as permanent and drop.
+                      status_on_error: {code: ServiceUnavailable}
+                      with_request_body: {max_request_bytes: 4194304, allow_partial_message: false}
+                      allowed_headers: {patterns: [{exact: authorization}, {exact: content-encoding}, {exact: content-type}, {exact: grpc-encoding}, {exact: x-forwarded-for}]}
+                      http_service:
+                        server_uri: {uri: http://authz:9000, cluster: authz, timeout: 3s}
+                        path_prefix: /check
+                        authorization_response:
+                          allowed_upstream_headers: {patterns: [{exact: x-tenant-id}, {exact: x-oop-env}]}
+                          allowed_client_headers: {patterns: [{exact: retry-after}, {exact: content-type}]}
+                  - name: envoy.filters.http.router
+                    typed_config: {"@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router}
+  clusters:
+    - {name: api, type: STRICT_DNS, dns_lookup_family: V4_ONLY, load_assignment: {cluster_name: api, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: api, port_value: 8080}}}}]}]}}
+    - {name: portal, type: STRICT_DNS, dns_lookup_family: V4_ONLY, load_assignment: {cluster_name: portal, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: portal, port_value: 8080}}}}]}]}}
+    - {name: authz, type: STRICT_DNS, dns_lookup_family: V4_ONLY, load_assignment: {cluster_name: authz, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: authz, port_value: 9000}}}}]}]}}
+    - {name: pipeline-http, type: STRICT_DNS, dns_lookup_family: V4_ONLY, load_assignment: {cluster_name: pipeline-http, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: pipeline, port_value: 4318}}}}]}]}}
+    - name: pipeline-grpc
+      type: STRICT_DNS
+      dns_lookup_family: V4_ONLY
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config: {http2_protocol_options: {}}
+      load_assignment: {cluster_name: pipeline-grpc, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: pipeline, port_value: 4317}}}}]}]}
+    # Only exists with the rum module; without it /v1/rum answers 503.
+    # Only exists with the mcp module; without it /mcp answers 503.
+    - {name: mcp, type: STRICT_DNS, dns_lookup_family: V4_ONLY, load_assignment: {cluster_name: mcp, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: mcp, port_value: 8080}}}}]}]}}
+    - {name: rum-collector, type: STRICT_DNS, dns_lookup_family: V4_ONLY, load_assignment: {cluster_name: rum-collector, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: rum-collector, port_value: 8090}}}}]}]}}
+    # Only exists with the events module; without it /v1/events answers 503.
+    - {name: events-gw, type: STRICT_DNS, dns_lookup_family: V4_ONLY, load_assignment: {cluster_name: events-gw, endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: events-gw, port_value: 8080}}}}]}]}}

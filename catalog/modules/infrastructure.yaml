@@ -1,0 +1,43 @@
+id: infrastructure
+name: Infrastructure
+summary: Hosts and Kubernetes views over OTLP metrics from the customer's OpenTelemetry Collector.
+flag_default: true
+menu:
+  - {group: Infrastructure, label: Hosts, path: /infrastructure/hosts}
+  - {group: Infrastructure, label: Kubernetes, path: /infrastructure/kubernetes}
+portal:
+  - apps/portal/src/pages/Infrastructure.jsx
+  - apps/portal/src/lib/infra.js
+backend:
+  - apps/services/plugins/infrastructure/plugin.yaml
+  - apps/services/internal/api/telemetry_infra.go
+  - apps/services/internal/api/telemetry_routes.go
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/tenant-router
+  - apps/services/cmd/mcp
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: []
+  stores: [victoriametrics, kafka]
+tools: [victoriametrics, opentelemetry-collector, kafka]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/telemetry_infra_test.go
+    - apps/portal/src/lib/infra.test.js
+  e2e:
+    - e2e/suites/infra
+    - e2e/suites/onboarding/linux-hosts
+    - e2e/suites/onboarding/kubernetes-cluster
+docs:
+  internal: docs/modules/infrastructure.md
+  topic: [docs/decisions.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - "Kubernetes has no drill-down into a pod (score 3; Hosts scores 4)"
+    - "No cache and no limit on hosts, pods or workloads per response (seen in code)"
+migration_step: 1

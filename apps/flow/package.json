@@ -1,0 +1,22 @@
+{
+  "name": "nochaos-flow-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/http.test.mjs tests/capture.test.mjs tests/stream.test.mjs tests/otlp.test.mjs tests/continuous.test.mjs tests/throughput.test.mjs tests/window.test.mjs tests/scaling.test.mjs tests/protection.test.mjs tests/debugger.test.mjs",
+    "test:fast": "node --test --test-concurrency=1 tests/ui-static.test.mjs tests/http.test.mjs tests/capture.test.mjs tests/stream.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:recovery": "node --test tests/recovery.test.mjs",
+    "test:load": "node --test --test-concurrency=1 tests/high-volume.test.mjs",
+    "test:docs": "node tests/docs.mjs",
+    "test:debugger": "node --test tests/debugger.test.mjs",
+    "test:canvas": "node tests/canvas.mjs",
+    "test:isolation": "node --test tests/isolation.test.mjs",
+    "test:sustained": "node tests/sustained.mjs",
+    "test:diagnostics-failure": "node --test tests/diagnostics-failure.test.mjs"
+  },
+  "devDependencies": {
+    "mermaid": "12.3.0",
+    "puppeteer-core": "25.16.0"
+  }
+}

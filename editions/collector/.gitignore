@@ -1,0 +1,7 @@
+.tools/
+_build/
+deploy/compose/.env
+deploy/config/grafana/admin.env
+*.test
+*.out
+coverage.*

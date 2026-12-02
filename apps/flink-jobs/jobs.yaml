@@ -1,0 +1,9 @@
+# The community stream jobs, each with its own version (docs/flink-jobs.md).
+# version: SemVer of the job's behaviour; state: raise it when the state is no
+# longer compatible with the previous savepoint (the job then starts empty).
+jobs:
+  - {name: usage-aggregator, class: usage.UsageAggregatorJob, package: usage, version: 0.1.0, state: 1}
+  - {name: telemetry-insights, class: insights.TelemetryInsightsJob, package: insights, version: 0.1.0, state: 1}
+  - {name: trace-analytics, class: analytics.TraceAnalyticsJob, package: analytics, version: 0.1.0, state: 1}
+  - {name: log-patterns, class: logpatterns.LogPatternsJob, package: logpatterns, version: 0.1.0, state: 1}
+  - {name: schema-drift, class: schema.SchemaDriftJob, package: schema, version: 0.1.1, state: 1}

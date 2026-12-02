@@ -1,0 +1,33 @@
+# Jaeger UI over VictoriaTraces, served under /jaeger/ (infra/images/jaeger-ui).
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  selector: {app: jaeger}
+  ports: [{name: http, port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: jaeger}}
+  template:
+    metadata: {labels: {app: jaeger, oop.io/tenant: {{ .Values.tenant | quote }}}}
+    spec:
+      {{- include "ts.podSecurity" (dict "uid" 101 "gid" 101) | nindent 6 }}
+      containers:
+        - name: jaeger-ui
+          image: {{ .Values.images.jaeger }}
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /jaeger/healthz, port: 8080}, periodSeconds: 5}
+          resources: {requests: {memory: 8Mi, cpu: 5m}, limits: {memory: 32Mi, cpu: 200m}}
+          {{- include "ts.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]

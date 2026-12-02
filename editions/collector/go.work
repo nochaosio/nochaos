@@ -1,0 +1,8 @@
+go 1.27.4
+
+use (
+	./cmd/omactl
+	./extension/apikeyauthextension
+	./processor/genaicostprocessor
+	./processor/privacyprocessor
+)

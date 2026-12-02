@@ -1,0 +1,15 @@
+{
+  "name": "tf-node-fastify",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.81.0",
+    "@fastify/otel": "^0.12.0",
+    "fastify": "^5.6.1",
+    "ioredis": "^5.8.2",
+    "mongodb": "^6.21.0",
+    "pg": "^8.16.3",
+    "pino": "^10.1.0"
+  }
+}

@@ -1,0 +1,2 @@
+# schema
+Schema changes (telemetry governance). Sends a span operation and a log scope with a stable set of attributes over 14 minutes of event time (the drift job learns for 10), then a minute with a new attribute, a type change and a deprecated semantic-convention name; checks the reported changes (attribute_added, type_changed, semconv_rename/deprecated_attribute), the learned schema with types and semconv hints, the filters, acknowledging a change, and the screen.

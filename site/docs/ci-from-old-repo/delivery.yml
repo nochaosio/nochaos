@@ -1,0 +1,137 @@
+name: Delivery
+
+# Build and check the site on every push and pull request. On main, build the
+# image only when its content changed (tag = scripts/image-tag.sh), push it to
+# the cluster's registry and write the tag into nochaosio/nochaos-cloud (deploy/)
+# (docs.image in kubernetes/apps/values.yaml), where Argo CD picks it up.
+# Runs on the org's self-hosted runners (label "proxmox"), on the LAN next to
+# the registry. Secrets and variables come from nochaos-cloud deploy/'s OpenTofu
+# (tofu/ci.tf).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build and check internal links
+        run: node build.mjs --check
+
+  image:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: proxmox
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tag
+        run: echo "tag=$(scripts/image-tag.sh)" | tee -a "$GITHUB_OUTPUT"
+      - id: exists
+        env:
+          REGISTRY: ${{ vars.REGISTRY }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # Anonymous read: the nodes pull without credentials.
+          code="$(curl -s -o /dev/null -w '%{http_code}' \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "http://$REGISTRY/v2/oop/docs/manifests/$TAG")"
+          echo "registry answered $code for oop/docs:$TAG"
+          echo "found=$([ "$code" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.exists.outputs.found != 'true'
+        with:
+          buildkitd-config-inline: |
+            [registry."${{ vars.REGISTRY }}"]
+              http = true
+              insecure = true
+      - name: Build and push
+        if: steps.exists.outputs.found != 'true'
+        env:
+          REGISTRY: ${{ vars.REGISTRY }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # The registry speaks plain HTTP, which `docker login` refuses: the
+          # credentials go in a throwaway config read by buildx (as the
+          # platform's scripts/registry-images.sh does).
+          orig="${DOCKER_CONFIG:-$HOME/.docker}"
+          export DOCKER_CONFIG; DOCKER_CONFIG="$(mktemp -d)"; trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          [ -d "$orig/buildx" ] && ln -s "$orig/buildx" "$DOCKER_CONFIG/buildx"
+          auth="$(printf 'push:%s' "$REGISTRY_PASSWORD" | base64 -w0)"
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "$REGISTRY" "$auth" > "$DOCKER_CONFIG/config.json"
+          docker buildx build --push --provenance=false \
+            --build-arg "VERSION=$TAG" -t "$REGISTRY/oop/docs:$TAG" .
+
+  deploy:
+    needs: image
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - name: Image tag into nochaosio/nochaos-cloud
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_REPO_SSH_KEY }}
+          DEPLOY_REPO: ${{ vars.DEPLOY_REPO }}
+          TAG: ${{ needs.image.outputs.tag }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/deploy_key"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$key"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 20 "git@github.com:$DEPLOY_REPO.git" "$RUNNER_TEMP/deploy"
+          cd "$RUNNER_TEMP/deploy"
+          git config user.name "nochaos-ci"
+          git config user.email "nochaos-ci@users.noreply.github.com"
+          subject="$(printf '%s' "$SUBJECT" | head -1 | cut -c1-60)"
+          for _ in 1 2 3; do
+            # The line after "docs:" ... "image:" in kubernetes/apps/values.yaml.
+            sed -i "/^docs:/,/^[a-z]/ s/^\(  image: \).*/\1\"$TAG\"/" kubernetes/apps/values.yaml
+            if git diff --quiet; then echo "already deployed"; exit 0; fi
+            git commit -qam "docs: $TAG (${GITHUB_SHA:0:7} $subject)"
+            git push -q origin HEAD:main && { echo "deployed $TAG"; exit 0; }
+            git reset -q --hard origin/main && git pull -q --rebase origin main
+          done
+          echo "could not push to $DEPLOY_REPO" >&2; exit 1
+
+  smoke:
+    needs: [image, deploy]
+    runs-on: proxmox
+    permissions: {}
+    steps:
+      - env:
+          URL: ${{ vars.PUBLIC_DOCS_URL }}
+          TAG: ${{ needs.image.outputs.tag }}
+        run: |
+          # Argo CD polls the deploy repo every few minutes.
+          for _ in $(seq 60); do
+            got="$(curl -s --max-time 10 "$URL/version.txt" || true)"
+            echo "version.txt=$got want=$TAG"
+            [ "$got" = "$TAG" ] && exit 0
+            sleep 15
+          done
+          exit 1

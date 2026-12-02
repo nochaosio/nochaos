@@ -1,0 +1,11 @@
+# Accepted ingestion keys (only their SHA-256). Create one with:
+#   omactl apikey new --name <client> --attr environment=<env>
+# The collector reloads this file every 30 seconds.
+#
+# The key below is the public DEMO key, "oma_demo000000000000000000000000000000000000000",
+# used by the quickstart and the smoke tests. Remove it before going live.
+keys:
+  - name: demo
+    sha256: 1d3a2cb450bc10fae264c96b7ca56eae11f1ddf2951f6e3cc20c94ecb778eb08
+    attributes:
+      environment: demo

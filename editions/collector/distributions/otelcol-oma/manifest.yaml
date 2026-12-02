@@ -1,0 +1,60 @@
+dist:
+  module: github.com/nochaosio/nochaos/editions/collector/distributions/otelcol-oma
+  name: otelcol-oma
+  description: OpenTelemetry Collector distribution of nochaos
+  version: 0.1.0
+  output_path: ./_build
+
+receivers:
+  - gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.165.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkareceiver v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/httpcheckreceiver v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.165.1
+
+processors:
+  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.165.0
+  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.165.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/intervalprocessor v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/k8sattributesprocessor v1.4.1
+  - gomod: github.com/nochaosio/nochaos/editions/collector/processor/privacyprocessor v0.1.0
+  - gomod: github.com/nochaosio/nochaos/editions/collector/processor/genaicostprocessor v0.1.0
+
+exporters:
+  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.165.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.165.0
+  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.165.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/kafkaexporter v0.165.1
+
+connectors:
+  - gomod: go.opentelemetry.io/collector/connector/forwardconnector v0.165.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/connector/servicegraphconnector v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/connector/sumconnector v0.165.1
+
+extensions:
+  - gomod: go.opentelemetry.io/collector/extension/zpagesextension v0.165.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.165.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/pprofextension v0.165.1
+  - gomod: github.com/nochaosio/nochaos/editions/collector/extension/apikeyauthextension v0.1.0
+
+providers:
+  - gomod: go.opentelemetry.io/collector/confmap/provider/envprovider v1.71.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/fileprovider v1.71.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/yamlprovider v1.71.0
+
+# Components of this repository are built from source, so a distribution
+# always matches the commit it is built from.
+replaces:
+  - github.com/nochaosio/nochaos/editions/collector/processor/privacyprocessor => ../../../processor/privacyprocessor
+  - github.com/nochaosio/nochaos/editions/collector/processor/genaicostprocessor => ../../../processor/genaicostprocessor
+  - github.com/nochaosio/nochaos/editions/collector/extension/apikeyauthextension => ../../../extension/apikeyauthextension
+  # GO-2026-5932: x/crypto/openpgp, linked through a transitive dependency.
+  # Remove once the collector modules require v0.59.0 or later.
+  - golang.org/x/crypto => golang.org/x/crypto v0.59.0

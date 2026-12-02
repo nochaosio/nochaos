@@ -1,0 +1,15 @@
+services:
+  vector:
+    image: timberio/vector:0.49.0-alpine
+    command: ["--config", "/etc/vector/vector.yaml"]
+    environment: { OOP_INGEST: "${OOP_INGEST}", OOP_KEY: "${OOP_KEY}", SVC: "tw-vec-${RUN_ID}" }
+    volumes: ["./vector.yaml:/etc/vector/vector.yaml:ro", "applog:/var/log/app"]
+    mem_limit: 256m
+  gen:
+    image: python:3.15-slim
+    command: ["sh", "-c", "sleep 5 && python /gen.py"]
+    environment: { RUN_ID: "${RUN_ID}" }
+    volumes: ["./gen.py:/gen.py:ro", "applog:/var/log/app"]
+    depends_on: [vector]
+    restart: "no"
+volumes: { applog: {} }

@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>setup check</title><!-- Frontend > Web vitals and Sessions: one script tag, before your own scripts. -->
+<script src="http://localhost:18080/sdk/nochaos.js"></script>
+<script>
+  Nochaos.init({
+    endpoint: 'http://localhost:14318',
+    apiKey: 'oop_REPLACE_WITH_YOUR_INGEST_KEY',          // write-only: safe in a page
+    privacy: 'balanced',          // inputs masked in the browser; 'strict' masks all text
+    attributes: { release: '2026.10.3' },
+  });
+  // After login: Nochaos.init(...) returns a recorder; recorder.identify({ id, email })
+</script>
+
+</head><body><h1>Pasted snippet</h1><p>text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text text </p><button id="b" onclick="this.innerText='ok'">Click</button></body></html>

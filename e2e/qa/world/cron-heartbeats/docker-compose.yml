@@ -1,0 +1,17 @@
+services:
+  job:
+    build: .
+    command: ["opentelemetry-instrument", "python", "job.py"]
+    environment:
+      OTEL_SERVICE_NAME: "tw-cron-${RUN_ID}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OOP_INGEST}"
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer ${OOP_KEY}"
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=production"
+      HB_URL: "${HB_URL:-}"
+      JOB_N: "${JOB_N:-0}"
+      JOB_FAIL: "${JOB_FAIL:-0}"
+    profiles: [job]

@@ -1,0 +1,11 @@
+# Beyond the Get started snippet: forward the app traces and pod logs too.
+presets:
+  logsCollection: { enabled: true }
+  kubernetesAttributes: { enabled: true }
+service: { enabled: true }
+fullnameOverride: opentelemetrycollector
+config:
+  service:
+    pipelines:
+      traces: { exporters: [otlphttp/nochaos] }
+      logs: { exporters: [otlphttp/nochaos] }

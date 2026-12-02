@@ -1,0 +1,2 @@
+# onboarding/linux-hosts
+"Linux hosts": saves the page's otelcol-contrib config, applies the one change its comment asks for when the collector runs in a container (`root_path: /hostfs`, with the host's `/` mounted there), runs it in Docker for `HOSTS_RUN_S` seconds (default 75) with `NOCHAOS_TOKEN` set as the page says, and checks the host in Infrastructure > Hosts against this machine (CPUs, memory, root filesystem, network).

@@ -1,0 +1,1 @@
+{ "name": "qa-op-frontend", "version": "1.0.0", "private": true, "dependencies": { "express": "4.21.2", "pino": "9.7.0" } }

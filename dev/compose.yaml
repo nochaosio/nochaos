@@ -1,0 +1,326 @@
+# make dev: the platform without Kubernetes (see README, "Local development
+# without the cluster"); Kafka and Flink only with STREAM=1 (profile stream). The tenant sub-stack comes from
+# .dev/tenant/compose.yaml, generated from infra/charts/tenant-stack by
+# dev/tenant_stack.py with only the components the selected modules need.
+# Run through scripts/dev.sh, which sets the profiles and the variables below.
+name: nochaos-dev
+
+# Tenant sub-stack generated from the chart (paths inside it are relative to it).
+include: [../.dev/tenant/compose.yaml]
+
+# One image for every Go binary. Only `api` declares the build (like
+# flink-jobmanager below): with a `build` on each service Compose builds the
+# same tag once per service, each with its own labels, so the tag's digest
+# depended on which build finished last and every `make dev` recreated the
+# lot. A rebuild (make dev-watch) still recreates every service of the image.
+x-services: &go
+  image: oop/services:dev
+  pull_policy: never
+  restart: unless-stopped
+
+# Shared by the Flink JobManager and TaskManager (STREAM=1).
+x-flink: &flink
+  image: oop/flink-jobs:dev
+  profiles: [stream]
+  environment:
+    KAFKA_BROKERS: kafka:9092
+    REDIS_HOST: redis
+    JDBC_URL: jdbc:postgresql://postgres:5432/oop
+    JDBC_USER: oop
+    JDBC_PASSWORD: oop
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: flink-jobmanager
+      jobmanager.memory.process.size: 1024m
+      taskmanager.memory.process.size: 2560m
+      taskmanager.numberOfTaskSlots: 8
+      parallelism.default: 1
+      state.backend.type: hashmap
+      execution.checkpointing.dir: file:///flink-data/checkpoints
+      execution.checkpointing.savepoint-dir: file:///flink-data/savepoints
+      execution.checkpointing.num-retained: 2
+      restart-strategy.type: exponential-delay
+  volumes: [flink:/flink-data]
+  depends_on:
+    flink-data-init: {condition: service_completed_successfully}
+    kafka-init: {condition: service_completed_successfully}
+    api: {condition: service_started} # the API runs the migrations
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    environment: {POSTGRES_USER: oop, POSTGRES_PASSWORD: oop, POSTGRES_DB: oop}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck: {test: [CMD, pg_isready, -U, oop], interval: 2s, retries: 30}
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: [redis-server, --appendonly, "yes"]
+    volumes: [redis:/data]
+    healthcheck: {test: [CMD, redis-cli, ping], interval: 2s, retries: 30}
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.31.5
+    ports: ["127.0.0.1:18025:8025"]
+    restart: unless-stopped
+
+  flagd:
+    image: ghcr.io/open-feature/flagd:v0.17.0
+    command: [start, --uri, file:/etc/flagd/modules.flagd.json, --ofrep-port, "8016", --management-port, "8014"]
+    volumes: [{type: bind, source: ../.dev/flags, target: /etc/flagd, read_only: true}]
+    restart: unless-stopped
+
+  api:
+    <<: *go
+    extra_hosts: ["host.docker.internal:host-gateway"] # the Telemetry Flow lab runs on the host
+    build: {context: ../apps/services}
+    develop:
+      watch: [{path: ../apps/services, action: rebuild, ignore: ["**/*_test.go"]}]
+    entrypoint: [/usr/local/bin/api]
+    environment:
+      # Go runtime profiles on their own port, only when asked for:
+      # OOP_DEV_PPROF=:6060 scripts/dev.sh up (internal/run/profiling.go).
+      PPROF_ADDR: "${OOP_DEV_PPROF:-}"
+      DATABASE_URL: postgres://oop:oop@postgres:5432/oop?sslmode=disable
+      REDIS_ADDR: redis:6379
+      SMTP_ADDR: mailpit:1025
+      # Seals notification channel URLs and second-factor secrets. A public,
+      # dev-only key (hex of "oop-dev-notify-key-not-a-secret."): the cluster
+      # gets a generated one.
+      NOTIFY_KEY: ${OOP_DEV_NOTIFY_KEY:-6f6f702d6465762d6e6f746966792d6b65792d6e6f742d612d7365637265742e}
+      PUBLIC_URL: ${OOP_DEV_APP_URL}
+      INGEST_URL: ${OOP_DEV_INGEST_URL}
+      # Fake data (top bar, admins): sent through the real ingestion path.
+      FAKE_DATA_ENDPOINT: http://edge:4318
+      COOKIE_SECURE: "false" # plain HTTP on localhost
+      # The community edition: one organization, created by the first run.
+      # (The cloud edition runs another edition's binaries.)
+      EDITION: ${OOP_DEV_EDITION:-community}
+      # make dev seeds its own admin (alice) through the first run, so no
+      # default admin (admin / admin) is made in its place.
+      DEFAULT_ADMIN: "false"
+      SIGNUP_PER_IP_HOUR: "1000"
+      FLAGS_URL: http://flagd:8016
+      # Telemetry Flow lab (apps/flow, `docker compose up -d --build`
+      # there) embedded by the flow module at /flow-lab/. Empty: the module answers 503.
+      FLOW_URL: ${OOP_DEV_FLOW_URL:-http://host.docker.internal:18787}
+      TENANT_BACKENDS: ${TENANT_BACKENDS}
+      # Synthetic probes: "Test" and "Run now" ask the prober (empty without
+      # the synthetics module: those buttons answer 503).
+      PROBER_URL: ${OOP_DEV_PROBER_URL:-}
+      # Session recordings (empty without the rum module: sessions are
+      # indexed, playback answers 503).
+      S3_ENDPOINT: ${OOP_DEV_S3_ENDPOINT}
+      S3_ACCESS_KEY: ${OOP_DEV_S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${OOP_DEV_S3_SECRET_KEY}
+      S3_BUCKET: sessions
+      S3_CREATE_BUCKET: "true"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  # Real user monitoring: the S3 bucket of the recordings (the cluster's
+  # Garage, self-bootstrapping) and the collector behind the edge.
+  objstore:
+    build: {context: ./garage}
+    image: oop/garage-dev:dev
+    profiles: [objstore]
+    environment:
+      S3_BUCKET: sessions
+      S3_ACCESS_KEY: ${OOP_DEV_S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${OOP_DEV_S3_SECRET_KEY}
+    volumes: [objstore:/var/lib/garage]
+    healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:3903/health"], interval: 3s, retries: 40}
+    restart: unless-stopped
+
+  rum-collector:
+    <<: *go
+    profiles: [rum-collector]
+    entrypoint: [/usr/local/bin/rum-collector]
+    environment:
+      DATABASE_URL: postgres://oop:oop@postgres:5432/oop?sslmode=disable
+      EDITION: ${OOP_DEV_EDITION:-community}
+      TENANT_BACKENDS: ${TENANT_BACKENDS}
+      S3_ENDPOINT: objstore:3900
+      S3_ACCESS_KEY: ${OOP_DEV_S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${OOP_DEV_S3_SECRET_KEY}
+      S3_BUCKET: sessions
+      S3_CREATE_BUCKET: "true"
+    depends_on:
+      postgres: {condition: service_healthy}
+      objstore: {condition: service_healthy}
+      api: {condition: service_started} # the API runs the migrations
+
+  # MCP server for AI clients (docs/mcp.md), on the app port at /mcp.
+  mcp:
+    <<: *go
+    profiles: [mcp]
+    entrypoint: [/usr/local/bin/mcp]
+    environment: {API_URL: "http://api:8080"}
+    depends_on: {api: {condition: service_started}}
+
+  authz:
+    <<: *go
+    entrypoint: [/usr/local/bin/authz]
+    environment: {REDIS_ADDR: "redis:6379", DATABASE_URL: "postgres://oop:oop@postgres:5432/oop?sslmode=disable", PPROF_ADDR: "${OOP_DEV_PPROF:-}", EDITION: "${OOP_DEV_EDITION:-community}", TENANT_BACKENDS: "${TENANT_BACKENDS}"}
+    depends_on: {redis: {condition: service_healthy}}
+
+  tenant-router:
+    <<: *go
+    entrypoint: [/usr/local/bin/tenant-router]
+    environment: {REDIS_ADDR: "redis:6379", TENANT_BACKENDS: "${TENANT_BACKENDS}", PPROF_ADDR: "${OOP_DEV_PPROF:-}", EDITION: "${OOP_DEV_EDITION:-community}"}
+    depends_on: {redis: {condition: service_healthy}}
+
+  alerter:
+    <<: *go
+    profiles: [alerter]
+    entrypoint: [/usr/local/bin/alerter]
+    environment:
+      DATABASE_URL: postgres://oop:oop@postgres:5432/oop?sslmode=disable
+      TENANT_BACKENDS: ${TENANT_BACKENDS}
+      EDITION: ${OOP_DEV_EDITION:-community}
+      NOTIFY_KEY: ${OOP_DEV_NOTIFY_KEY:-6f6f702d6465762d6e6f746966792d6b65792d6e6f742d612d7365637265742e} # same key as the API
+      SMTP_ADDR: mailpit:1025
+      PUBLIC_URL: ${OOP_DEV_APP_URL} # links in the messages and the From address
+    depends_on:
+      postgres: {condition: service_healthy}
+      api: {condition: service_started} # the API runs the migrations
+
+  # Synthetic probes (docs/synthetics.md). Private targets are allowed here
+  # only, so local services can be probed; the cluster refuses them.
+  prober:
+    <<: *go
+    profiles: [prober]
+    entrypoint: [/usr/local/bin/prober]
+    environment:
+      DATABASE_URL: postgres://oop:oop@postgres:5432/oop?sslmode=disable
+      FLAGS_URL: http://flagd:8016
+      ALLOW_PRIVATE_TARGETS: "true"
+      LOCATION: local
+    sysctls: {net.ipv4.ping_group_range: "0 2147483647"}
+    depends_on:
+      postgres: {condition: service_healthy}
+      api: {condition: service_started} # the API runs the migrations
+
+  portal:
+    image: oop/portal:dev
+    build: {context: ../apps, dockerfile: portal/Dockerfile}
+    restart: unless-stopped
+    develop:
+      watch: [{path: ../apps/portal/src, action: rebuild}, {path: ../apps/sdk-browser/src, action: rebuild}]
+
+  # The Envoy Gateway of the cluster: app and ingest hosts, ext_authz.
+  edge:
+    image: envoyproxy/envoy:v1.40.0
+    command: [-c, /etc/envoy/envoy.yaml, --log-level, warn]
+    volumes: [{type: bind, source: ./config/envoy.yaml, target: /etc/envoy/envoy.yaml, read_only: true}]
+    ports:
+      - "127.0.0.1:${OOP_DEV_APP_PORT:-18080}:8080"
+      - "127.0.0.1:${OOP_DEV_INGEST_PORT:-14318}:4318"
+      - "127.0.0.1:${OOP_DEV_INGEST_GRPC_PORT:-14317}:4318"
+    restart: unless-stopped
+
+  # Gateway collectors + consumers without Kafka (spanmetrics included).
+  pipeline:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    command: [--config=/etc/otelcol/config.yaml, "--config=/etc/otelcol/${OOP_DEV_PIPELINE_OVERLAY:-pipeline-none.yaml}"]
+    volumes:
+      - {type: bind, source: ./config/pipeline.yaml, target: /etc/otelcol/config.yaml, read_only: true}
+      - {type: bind, source: ./config/pipeline-stream.yaml, target: /etc/otelcol/pipeline-stream.yaml, read_only: true}
+      - {type: bind, source: ./config/pipeline-none.yaml, target: /etc/otelcol/pipeline-none.yaml, read_only: true}
+    restart: unless-stopped
+
+  events-gw:
+    image: timberio/vector:0.59.0-alpine
+    profiles: [events-gw]
+    command: [--config, /etc/vector/vector.yaml]
+    volumes: [{type: bind, source: ../.dev/events-gw.yaml, target: /etc/vector/vector.yaml, read_only: true}]
+    restart: unless-stopped
+
+  # Demo traffic for the seeded account (scripts/dev.sh creates its API key).
+  loadgen:
+    image: oop/services:dev
+    profiles: [loadgen]
+    entrypoint: [/usr/local/bin/loadgen]
+    command: [-endpoint=http://edge:4318, "-tokens=${OOP_DEV_TOKEN:-}", -rps=1, -traces=6, -duration=0, -incidents, -infra, "-events=${OOP_DEV_EVENTS:-true}", "-rum=${OOP_DEV_RUM:-0}"]
+    restart: unless-stopped
+
+  # STREAM=1 (profile stream): Kafka (one KRaft node) and a Flink session
+  # cluster running every job of apps/flink-jobs, like oop-kafka and oop-stream
+  # in the cluster.
+  kafka:
+    image: apache/kafka:4.3.1
+    profiles: [stream]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 6
+    volumes: [kafka:/var/lib/kafka/data]
+    healthcheck: {test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"], interval: 5s, retries: 30}
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:4.3.1
+    profiles: [stream]
+    entrypoint: [/bin/bash, -c]
+    command:
+      - |
+        set -e
+        k=/opt/kafka/bin/kafka-topics.sh
+        for t in otlp.traces otlp.metrics otlp.logs events.raw platform.usage platform.storage-usage; do
+          $$k --bootstrap-server kafka:9092 --create --if-not-exists --topic $$t --partitions 3 --replication-factor 1 --config max.message.bytes=8388608
+        done
+    depends_on: {kafka: {condition: service_healthy}}
+    restart: on-failure
+
+  flink-data-init:
+    image: alpine:3.24
+    profiles: [stream]
+    command: [chown, -R, "9999:9999", /flink-data] # the flink user of the image
+    volumes: [flink:/flink-data]
+
+  flink-jobmanager:
+    <<: *flink
+    build: {context: ../apps/flink-jobs}
+    command: [jobmanager]
+    ports: ["127.0.0.1:${OOP_DEV_FLINK_PORT:-18081}:8081"]
+
+  flink-taskmanager:
+    <<: *flink
+    command: [taskmanager]
+
+  flink-submit:
+    image: oop/flink-jobs:dev
+    profiles: [stream]
+    entrypoint: [/opt/flink/usrlib/submit-jobs.sh]
+    # main() runs here, in the client: the job graph captures these values.
+    environment:
+      FLINK_JOBMANAGER: "flink-jobmanager:8081"
+      OOP_JOBS: "${OOP_DEV_FLINK_JOBS:-}"
+      EDITION: ${OOP_DEV_EDITION:-community} # the quota enforcer runs in the cloud edition only
+      KAFKA_BROKERS: kafka:9092
+      REDIS_HOST: redis
+      JDBC_URL: jdbc:postgresql://postgres:5432/oop
+      JDBC_USER: oop
+      JDBC_PASSWORD: oop
+    depends_on: [flink-jobmanager, flink-taskmanager]
+    restart: on-failure
+
+volumes:
+  postgres: {}
+  redis: {}
+  kafka: {}
+  flink: {}
+  objstore: {}

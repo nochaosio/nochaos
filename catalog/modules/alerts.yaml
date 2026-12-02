@@ -1,0 +1,71 @@
+id: alerts
+name: Alerts
+summary: Alert rules over traces, metrics, logs, events, browser data, probes, LLM calls and SLOs, heartbeats and notification channels.
+flag_default: true
+menu:
+  - {group: Respond, label: Alerts, path: /alerts}
+  - {group: Reliability, label: Heartbeats, path: /heartbeats}
+  - {group: "Settings, Organization", label: Notifications, path: /notifications}
+portal:
+  - apps/portal/src/pages/Alerts.jsx
+  - apps/portal/src/pages/AlertEditor.jsx
+  - apps/portal/src/pages/AlertDetail.jsx
+  - apps/portal/src/pages/Heartbeats.jsx
+  - apps/portal/src/pages/Notifications.jsx
+  - apps/portal/src/components/AlertsCode.jsx
+  - apps/portal/src/lib/alerts.js
+  - apps/portal/src/lib/alertgroups.js
+  - apps/portal/src/lib/alertsummary.js
+  - apps/portal/src/lib/alertscode.js
+backend:
+  - apps/services/internal/alerts
+  - apps/services/internal/notify
+  - apps/services/internal/api/alerts.go
+  - apps/services/internal/api/alerts_heartbeats.go
+  - apps/services/internal/api/alerts_routes.go
+  - apps/services/internal/api/notifications.go
+  - apps/services/plugins/alerts/plugin.yaml
+binaries:
+  - apps/services/cmd/alerter
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [alert_rules, alert_states, alert_history, heartbeats, notification_channels, notification_outbox]
+  stores: [victoriametrics, victorialogs, clickhouse]
+tools: [postgresql]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/alerts/alerts_test.go
+    - apps/services/internal/alerts/check_test.go
+    - apps/services/internal/alerts/engine_test.go
+    - apps/services/internal/alerts/engine_sched_test.go
+    - apps/services/internal/alerts/eval_test.go
+    - apps/services/internal/alerts/routing_test.go
+    - apps/services/internal/alerts/notify_integration_test.go
+    - apps/services/internal/alerts/routing_integration_test.go
+    - apps/services/internal/alerts/store_integration_test.go
+    - apps/services/internal/notify/email_test.go
+    - apps/services/internal/notify/notify_test.go
+    - apps/services/internal/notify/transitions_test.go
+    - apps/services/internal/notify/webhook_test.go
+    - apps/services/internal/api/alerts_integration_test.go
+    - apps/services/cmd/alerter/modules_test.go
+    - apps/portal/src/lib/alerts.test.js
+    - apps/portal/src/lib/alertgroups.test.js
+    - apps/portal/src/lib/alertscode.test.js
+  e2e:
+    - e2e/suites/beats
+docs:
+  internal: docs/modules/alerts.md
+  topic: [docs/heartbeats.md, docs/notifications.md, docs/decisions.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - A muted firing rule is not counted as muted in the list
+    - Viewers can read heartbeat ping tokens
+    - No dedicated e2e suite for alert rules or notification channels (seen in code)
+    - Signed webhooks and Telegram channels not built
+migration_step: 1

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#1f1f28"><title>Flow / Canvas</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%231f1f28%27/%3E%3Cpath d=%27M3 8h10M3 5h6M3 11h8%27 stroke=%27%237fb4a0%27 stroke-width=%271.6%27/%3E%3C/svg%3E"><link rel="stylesheet" href="style.css"><script src="theme-bridge.js"></script><link rel="stylesheet" href="canvas.css"></head>
+<body class="canvas-page">
+<header class="canvas-header"><a class="wordmark" href="canvas">nochaos<span>/</span><strong>flow</strong></a>
+<div class="canvas-tools" role="toolbar" aria-label="Canvas">
+<button id="mode-capture" class="mode active" aria-pressed="true" title="Snapshot: capture a slice of the stream and query it as many times as you like">snapshot</button><button id="mode-continuous" class="mode" aria-pressed="false" title="Live: a running Flink job with a versioned filter and SQL">live</button>
+<span class="sep"></span>
+<button id="zoom-out" class="board-only" title="Zoom out" aria-label="Zoom out">−</button><button id="zoom-reset" class="board-only" title="Fit the three boxes (double click resets the layout)">fit</button><button id="zoom-in" class="board-only" title="Zoom in" aria-label="Zoom in">+</button>
+<span class="sep board-only"></span>
+<button id="share-link" title="Copy a link with the mode, filter, condition and SQL">copy link</button><a class="link" href="./?view=panels" title="Panels view">panels</a><a class="link" href="docs" title="User guide">docs</a>
+</div>
+<div class="engine-pill" id="engine-pill" title="Flink engine status"><span id="health-dot" class="status-dot"></span><span id="engine-label">connecting</span> <span id="version" hidden>2.2.1</span></div></header>
+<div id="boot-banner" class="boot-banner" role="status"><span id="boot-text">Connecting to the Flink engine…</span><button type="button" id="boot-retry" hidden>reload</button></div>
+
+<main id="canvas" class="canvas" aria-label="Investigation canvas">
+<div id="world" class="world">
+<svg id="edges" class="edges" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><g id="edge-layer"></g></svg>
+
+<section class="node node-filter" id="node-filter" style="left:40px;top:60px;width:430px" aria-label="Input filter">
+<div class="node-head" data-drag><span class="node-title">1 filter</span><span class="node-badge" id="filter-badge">kafka / otlp</span></div>
+<div class="node-body">
+<datalist id="service-options"></datalist><datalist id="env-options"></datalist>
+<div class="fields">
+<label>env<input id="f-env" value="prod" list="env-options" placeholder="prod"></label>
+<label>service.name<input id="f-service" value="checkout-api" list="service-options" placeholder="checkout-api"></label>
+<label class="wide" title="Resource attributes of the event's OTLP resource, exact or with * as a wildcard; separate pairs with commas">resource attributes (optional)<input id="f-resource" placeholder="k8s.namespace.name=shop, host.name=web-*" spellcheck="false" autocomplete="off"></label>
+<label class="wide"><span class="label-row">condition (optional) <span class="label-tools"><span id="f-where-hint" class="where-hint" role="status"></span><button type="button" class="help" id="f-where-help" title="Condition syntax" aria-label="Condition syntax">?</button></span></span><input id="f-where" placeholder="status_code >= 500 AND attributes.http.route LIKE '/v1/%'" spellcheck="false" autocomplete="off"></label>
+</div>
+<details class="limits" id="capture-limits"><summary>limits <span class="limits-summary" id="capture-limits-summary"></span></summary><div class="fields small">
+<label>duration<select id="stream-seconds"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+<label title="Start reading from the recent past already stored in Kafka">start from<select id="capture-lookback"><option value="0" selected>now</option><option value="10">10 s ago</option><option value="30">30 s ago</option><option value="60">1 min ago</option><option value="300">5 min ago</option></select></label>
+<label>max events<input id="capture-max-rows" type="number" min="1" max="10000" value="64"></label>
+<label>max data<select id="capture-max-bytes"><option value="1048576">1 MiB</option><option value="8388608">8 MiB</option></select></label>
+</div></details>
+<details class="limits" id="stream-limits" hidden><summary>session limits <span class="limits-summary" id="stream-limits-summary"></span><span id="guard-summary"></span></summary><div class="fields small">
+<label>matches<input id="budget-matched" type="number" min="1" max="10000000" value="1000000"></label>
+<label>events read<input id="budget-scanned" type="number" min="1" max="100000000" value="10000000"></label>
+<label>data read<select id="budget-bytes"><option value="536870912">512 MiB</option><option value="2147483648">2 GiB</option><option value="8589934592">8 GiB</option></select></label>
+<label>duration<select id="budget-seconds"><option value="60">1 min</option><option value="300">5 min</option><option value="3600" selected>1 h</option></select></label>
+<label title="Distinct group keys allowed per SQL version">group keys<input id="budget-keys" type="number" min="1" max="100000" value="10000"></label>
+<label title="Events replayed when you change the SQL">replay<input id="budget-replay" type="number" min="1" max="10000000" value="1000000"></label>
+</div></details>
+<div class="actions">
+<button id="act-primary" class="primary">capture</button><button id="act-filter" class="secondary" hidden disabled title="Apply env, service.name, resource attributes and condition to the running job">apply filter</button><button id="act-stop" class="stop" disabled>stop</button>
+</div>
+<p id="f-status" class="status" role="status"></p>
+<div class="counters" id="counters" hidden></div>
+<div class="feed-head"><span id="feed-caption">input</span><span class="feed-actions"><button class="text" id="export-input" disabled>export input</button></span></div>
+<div class="feed" id="feed"><div class="empty">No events yet. Press capture to grab a slice of the stream.</div></div>
+</div>
+</section>
+
+<section class="node node-query" id="node-query" style="left:530px;top:60px;width:520px" aria-label="SQL">
+<div class="node-head" data-drag><span class="node-title">2 sql</span><span class="node-badge">flink sql</span></div>
+<div class="node-body">
+<div class="presets" id="presets" aria-label="Example queries"></div>
+<div class="editor"><div id="lines" class="code-lines" aria-hidden="true">1</div><div class="code-area"><pre id="highlight" class="code-highlight" aria-hidden="true"></pre><textarea id="sql" class="code-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Flink SQL"></textarea></div></div>
+<div class="editor-foot"><span class="hint">table <code>telemetry</code></span><span class="feed-actions"><button class="text" id="attributes-button" title="Attribute keys seen in the data">attributes</button><button class="text" id="schema-button" title="Columns of the telemetry table">fields</button><button class="text" id="history-button" title="Queries you ran in this browser">history</button><button class="text" id="plan-button" disabled title="Flink execution plan of the last run">plan</button></span></div>
+<div class="actions center"><label class="auto-label" id="auto-wrap" title="Snapshot: run again every 5 s. Live: apply 1.5 s after you stop typing"><input type="checkbox" id="auto"><span class="toggle-track"></span><span id="auto-text">repeat</span></label><button id="act-run" class="primary" disabled title="Run the SQL (Ctrl+Enter)">run</button></div>
+<p id="q-status" class="status" role="status"></p>
+</div>
+</section>
+
+<section class="node node-out" id="node-out" style="left:1110px;top:60px;width:560px" aria-label="Output">
+<div class="node-head" data-drag><span class="node-title">3 output</span><span class="node-badge" id="out-badge">0 rows</span><span class="view-switch" aria-label="Format"><button id="table-view" class="active" aria-pressed="true">table</button><button id="json-view" aria-pressed="false">json</button></span></div>
+<div class="node-body">
+<div id="out-error" class="out-error" role="alert" hidden></div>
+<div id="out-chart"></div>
+<div id="out" class="out"><div class="empty">Capture a slice of the stream, then run SQL on it.</div></div>
+<div class="out-foot"><span id="out-caption">not run yet</span><span class="feed-actions"><button class="text" id="download" disabled>export json</button></span></div>
+</div>
+</section>
+</div>
+<div class="ingest-pill" id="ingest-status">checking OTLP input…</div>
+<div class="canvas-hint" id="canvas-hint">drag a title to move a box / drag the background to pan / ctrl + wheel to zoom</div>
+</main>
+<dialog id="dialog"><div class="dialog-heading"><h2 id="dialog-title"></h2><button id="dialog-close" class="icon-button" aria-label="Close">×</button></div><div id="dialog-content"></div></dialog>
+<script type="module" src="canvas.js"></script>
+</body></html>

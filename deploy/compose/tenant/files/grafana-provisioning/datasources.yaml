@@ -1,0 +1,36 @@
+apiVersion: 1
+deleteDatasources:
+  - {name: Events, orgId: 1}
+datasources:
+  - name: Metrics
+    uid: metrics
+    type: prometheus
+    url: http://metrics:8428
+    isDefault: true
+    editable: false
+    jsonData: {timeInterval: 15s, httpMethod: POST}
+  - name: Logs
+    uid: logs
+    type: victoriametrics-logs-datasource
+    url: http://logs:9428
+    editable: false
+    jsonData:
+      derivedFields:
+        - {name: trace_id, matcherType: label, matcherRegex: trace_id, datasourceUid: traces, url: "$${__value.raw}"}
+        # The same trace in the portal (waterfall, logs and metrics together);
+        # traceId is what logback/log4j MDC and pino write.
+        - {name: Open trace, matcherType: label, matcherRegex: trace_id, url: "/traces/$${__value.raw}", urlDisplayLabel: "Open in nochaos", targetBlank: true}
+        - {name: traceId, matcherType: label, matcherRegex: traceId, url: "/traces/$${__value.raw}", urlDisplayLabel: "Open in nochaos", targetBlank: true}
+  - name: Traces
+    uid: traces
+    type: jaeger
+    url: http://traces:10428/select/jaeger
+    editable: false
+    jsonData:
+      tracesToLogsV2: {datasourceUid: logs, filterByTraceID: true, spanStartTimeShift: "-5m", spanEndTimeShift: "5m"}
+      tracesToMetrics: {datasourceUid: metrics}
+  - name: Events
+    uid: events
+    type: grafana-clickhouse-datasource
+    editable: false
+    jsonData: {host: events, port: 8123, protocol: http, username: grafana, defaultDatabase: oop}

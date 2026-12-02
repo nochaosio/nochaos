@@ -1,0 +1,16 @@
+genaicost:
+genaicost/custom:
+  builtin_prices: false
+  cost_attribute: llm.cost_usd
+  prices:
+    - model: llama-3-70b
+      provider: self-hosted
+      input: 0.5
+      output: 0.7
+      cache_read: 0.05
+genaicost/no_prices:
+  builtin_prices: false
+genaicost/negative:
+  prices:
+    - model: gpt-5
+      input: -1

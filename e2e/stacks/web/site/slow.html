@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TF web · Slow page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<script src="/config.js"></script>
+<script src="/nochaos.js"></script>
+<script src="/shared.js"></script>
+</head>
+<body>
+<h1 id="title">Slow page</h1>
+<p class="lead">A large element appears late (poor LCP) and the layout shifts (poor CLS).</p>
+<div id="late"></div>
+<div id="actions"></div>
+<script>
+  // The LCP candidate arrives 3 s after load; a banner pushes the content down afterwards.
+  setTimeout(function () {
+    // Chrome drops low-entropy images (a flat SVG) from LCP, so the late hero is a big block of
+    // text: ~700x330 px of 40 px type, far larger than the lead paragraph that painted first.
+    document.getElementById('late').innerHTML = '<p id="hero" style="font-size:40px;line-height:1.2;margin:0;width:700px;background:#fde">' +
+      'Late hero text that becomes the largest contentful paint of this page because it is rendered three seconds after the first paint and covers far more pixels than anything above it.</p>';
+  }, 3000);
+  setTimeout(function () {
+    var b = document.createElement('div'); b.style.height = '200px'; b.style.background = '#39c'; b.textContent = 'Late banner shifting the layout';
+    document.body.insertBefore(b, document.getElementById('late'));
+  }, 3500);
+  document.getElementById('actions').innerHTML = tfActions();
+</script>
+</body>
+</html>

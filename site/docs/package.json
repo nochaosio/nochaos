@@ -1,0 +1,18 @@
+{
+  "name": "nochaos-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "test": "node build.mjs --check"
+  },
+  "dependencies": {
+    "marked": "18.1.3",
+    "mermaid": "^11.17.2"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.16.0"
+  }
+}

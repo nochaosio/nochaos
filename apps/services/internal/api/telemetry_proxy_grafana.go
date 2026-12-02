@@ -1,0 +1,131 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/nochaosio/nochaos/apps/services/internal/features"
+)
+
+// The embedded Grafana reaches every store of the tenant through its
+// datasources. A member whose access profile closes a module (or an account
+// without it) must not read that store through Grafana either: the same rule
+// as the API routes of the module, applied to the datasource of each call.
+
+// grafanaDatasourceModule is the module behind each provisioned datasource
+// (uids of infra/charts/tenant-stack/templates/grafana.yaml).
+var grafanaDatasourceModule = map[string]features.Module{
+	"metrics": features.Metrics,
+	"logs":    features.Logs,
+	"traces":  features.APM,
+	"events":  features.Events,
+}
+
+// grafanaQueryBody caps how much of a query request is read to find its
+// datasources; a larger one is refused for a restricted session.
+const grafanaQueryBody = 1 << 20
+
+// grafanaTargets tells which datasources a Grafana request reads. unknown is
+// true when the request reads a datasource this code cannot name (a numeric
+// id, a live stream, a body it cannot parse): a restricted session is then
+// refused instead of trusted. The body of a query is read and put back.
+func grafanaTargets(r *http.Request) (uids []string, unknown bool) {
+	if strings.Contains(strings.ToLower(r.URL.RawPath), "%2f") {
+		return nil, true // an encoded slash can hide a datasource path from this check
+	}
+	p := strings.TrimPrefix(r.URL.Path, "/grafana")
+	seg := strings.Split(strings.Trim(p, "/"), "/")
+	at := func(i int) string {
+		if i < len(seg) {
+			return seg[i]
+		}
+		return ""
+	}
+	if at(0) != "api" {
+		return nil, false
+	}
+	switch at(1) {
+	case "live":
+		return nil, true
+	case "datasources":
+		switch {
+		case at(2) == "proxy" && at(3) == "uid" && at(4) != "":
+			return []string{at(4)}, false
+		case at(2) == "uid" && at(3) != "":
+			return []string{at(3)}, false
+		case at(2) == "proxy" && at(3) != "":
+			return nil, true // by numeric id
+		}
+		if _, err := strconv.Atoi(at(2)); err == nil && at(3) != "" {
+			return nil, true // /api/datasources/<id>/resources, /health
+		}
+		return nil, false
+	case "ds", "tsdb":
+		if at(2) != "query" || r.Body == nil {
+			return nil, false
+		}
+		raw, err := io.ReadAll(io.LimitReader(r.Body, grafanaQueryBody+1))
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		if err != nil || len(raw) > grafanaQueryBody {
+			return nil, true
+		}
+		var body struct {
+			Queries []struct {
+				Datasource   json.RawMessage `json:"datasource"`
+				DatasourceID *int            `json:"datasourceId"`
+			} `json:"queries"`
+		}
+		if json.Unmarshal(raw, &body) != nil {
+			return nil, true
+		}
+		for _, q := range body.Queries {
+			var ref struct {
+				UID string `json:"uid"`
+			}
+			var name string
+			switch {
+			case len(q.Datasource) == 0:
+				if q.DatasourceID != nil {
+					unknown = true
+				}
+			case json.Unmarshal(q.Datasource, &ref) == nil && ref.UID != "":
+				uids = append(uids, ref.UID)
+			case json.Unmarshal(q.Datasource, &name) == nil && name != "":
+				uids = append(uids, name) // the legacy form names the datasource
+			default:
+				unknown = true
+			}
+		}
+		return uids, unknown
+	}
+	return nil, false
+}
+
+// grafanaDenied is the message when the session may not make this Grafana
+// request, "" when it may.
+func (s *Server) grafanaDenied(r *http.Request, sess Session) string {
+	set := s.modules(r.Context(), sess)
+	restricted := false
+	for _, m := range grafanaDatasourceModule {
+		if !set.On(m) {
+			restricted = true
+		}
+	}
+	if !restricted {
+		return ""
+	}
+	uids, unknown := grafanaTargets(r)
+	for _, uid := range uids {
+		if m, ok := grafanaDatasourceModule[strings.ToLower(uid)]; ok && !set.On(m) {
+			return "this account or your access profile has no access to " + string(m)
+		}
+	}
+	if unknown {
+		return "this request reads a datasource that cannot be checked against your access; use the explorers of the portal"
+	}
+	return ""
+}

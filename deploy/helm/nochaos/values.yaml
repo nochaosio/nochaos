@@ -1,0 +1,21 @@
+# Everything of nochaos-platform, nochaos-stores and nochaos-stream can be
+# set under platform:, stores: and stream: (see each chart's values.yaml).
+global:
+  # Prefix of every object name (default: the release name).
+  prefix: ""
+  imageRegistry: ""
+  storageClass: ""
+  # Where people open the portal, and where SDKs send OTLP.
+  publicURL: http://localhost:8080
+  ingestURL: http://localhost:4318
+  # Kafka and Flink: usage, trace analytics, log patterns, schema drift and
+  # insights. Needs about 4 GiB of memory more.
+  # Kafka and Flink: SLOs, grouped errors, failure patterns, log patterns and
+  # the exact service graph are computed there. false: about 4 GiB less, and
+  # those pages without data.
+  stream:
+    enabled: true
+
+platform: {}
+stores: {}
+stream: {}

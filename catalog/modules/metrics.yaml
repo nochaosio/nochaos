@@ -1,0 +1,52 @@
+id: metrics
+name: Metrics
+summary: Metrics explorer that runs PromQL and MetricsQL over the tenant's VictoriaMetrics.
+flag_default: true
+menu:
+  - {group: Explore, label: Metrics, path: /metrics}
+portal:
+  - apps/portal/src/pages/Embedded.jsx
+  - apps/portal/src/components/NativeExplore.jsx
+  - apps/portal/src/components/QueryInput.jsx
+  - apps/portal/src/lib/explore.js
+  - apps/portal/src/lib/promql.js
+  - apps/portal/src/lib/promgroup.js
+  - apps/portal/src/lib/autocomplete.js
+backend:
+  - apps/services/internal/api/telemetry_query.go
+  - apps/services/internal/api/telemetry_red.go
+  - apps/services/internal/api/telemetry_routes.go
+  - apps/services/internal/router
+  - apps/services/plugins/metrics/plugin.yaml
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/tenant-router
+  - apps/services/cmd/authz
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: []
+  stores: [victoriametrics, kafka]
+tools: [victoriametrics, opentelemetry-collector, kafka, grafana]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/telemetry_query_test.go
+    - apps/portal/src/lib/explore.test.js
+    - apps/portal/src/lib/explore-native.test.js
+    - apps/portal/src/lib/promql.test.js
+    - apps/portal/src/lib/promgroup.test.js
+  e2e:
+    - e2e/suites/metrics
+docs:
+  internal: docs/modules/metrics.md
+  topic: [docs/architecture.md, docs/modules.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - "No open item in docs/maturity.md"
+    - "Label lookups ignore the page's environment picker (seen in code)"
+    - "Fixed caps: 100 series, 300 points per query (seen in code)"
+    - "Query limit is per API replica"
+migration_step: 1

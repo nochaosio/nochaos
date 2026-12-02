@@ -1,0 +1,90 @@
+id: apm
+name: APM
+summary: Services, service map, traces, errors and failure patterns computed from spans.
+flag_default: true
+menu:
+  - {group: APM, label: Services, path: /services}
+  - {group: APM, label: Service map, path: /service-map}
+  - {group: APM, label: Traces, path: /traces}
+  - {group: APM, label: Errors, path: /errors}
+  - {group: APM, label: Failure patterns, path: /failure-patterns}
+portal:
+  - apps/portal/src/pages/Services.jsx
+  - apps/portal/src/pages/ServiceDetail.jsx
+  - apps/portal/src/pages/ServiceMap.jsx
+  - apps/portal/src/pages/Traces.jsx
+  - apps/portal/src/pages/TraceDetail.jsx
+  - apps/portal/src/pages/Errors.jsx
+  - apps/portal/src/pages/FailurePatterns.jsx
+  - apps/portal/src/components/CorrelatedLogs.jsx
+  - apps/portal/src/lib/graph.js
+  - apps/portal/src/lib/traces.js
+  - apps/portal/src/lib/tracepending.js
+  - apps/portal/src/lib/failurepatterns.js
+backend:
+  - apps/services/plugins/apm/plugin.yaml
+  - apps/services/internal/api/telemetry_red.go
+  - apps/services/internal/api/telemetry_traces.go
+  - apps/services/internal/api/telemetry_errors.go
+  - apps/services/internal/api/telemetry_servicemap.go
+  - apps/services/internal/api/telemetry_correlate.go
+  - apps/services/internal/api/telemetry_histogram.go
+  - apps/services/internal/api/telemetry_backend_errors.go
+  - apps/services/internal/api/analytics_servicegraph.go
+  - apps/services/internal/api/analytics_failurepatterns.go
+  - apps/services/internal/redq
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/analytics
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/graph
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/patterns
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/insights
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/tenant-router
+  - apps/services/cmd/alerter
+  - apps/services/cmd/mcp
+jobs: [retention]
+flink_jobs: [trace-analytics, telemetry-insights]
+storage:
+  postgres_tables: [error_groups, error_minutes, service_graph_edges_minute, failure_patterns]
+  stores: [victoriatraces, victoriametrics, kafka]
+tools: [victoriatraces, victoriametrics, opentelemetry-collector, flink, kafka, jaeger-ui, postgresql]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/telemetry_red_test.go
+    - apps/services/internal/api/telemetry_red_cache_test.go
+    - apps/services/internal/api/telemetry_red_top_test.go
+    - apps/services/internal/api/zerofill_grid_test.go
+    - apps/services/internal/api/telemetry_traces_test.go
+    - apps/services/internal/api/telemetry_servicemap_test.go
+    - apps/services/internal/api/telemetry_histogram_test.go
+    - apps/services/internal/api/telemetry_correlate_test.go
+    - apps/services/internal/api/telemetry_backend_errors_test.go
+    - apps/services/internal/api/analytics_servicegraph_test.go
+    - apps/services/internal/api/analytics_servicegraph_env_test.go
+    - apps/services/internal/api/analytics_servicegraph_integration_test.go
+    - apps/services/internal/api/analytics_failurepatterns_test.go
+    - apps/services/internal/api/analytics_failurepatterns_integration_test.go
+    - apps/services/internal/api/envfilter_test.go
+    - apps/services/internal/redq/redq_test.go
+    - apps/portal/src/lib/graph.test.js
+    - apps/portal/src/lib/traces.test.js
+    - apps/portal/src/lib/tracepending.test.js
+    - apps/portal/src/lib/failurepatterns.test.js
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/graph
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/patterns
+  e2e:
+    - e2e/suites/apm
+docs:
+  internal: docs/modules/apm.md
+  topic: [docs/red-semantics.md, docs/architecture.md, docs/decisions.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - "Errors page is silently empty when the stream jobs are not running"
+    - "Failure patterns detail not deeply verified (score 3; the other screens score 4)"
+    - "Service map edge between services in several environments counts all of them"
+    - "Services throughput averages the whole range"
+    - "No tests for the error list handler or the Flink error grouping (seen in code)"
+migration_step: 1

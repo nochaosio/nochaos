@@ -1,0 +1,87 @@
+# Collector managed by the Operator (OpenTelemetryCollector CR): a DaemonSet
+# (kubelet per node) and a Deployment (cluster state), exporting to
+# nochaos with the key from the nochaos Secret ("token" key).
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: otel-collector }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: qa-otel-collector }
+rules:
+  - apiGroups: [""]
+    resources: [nodes, nodes/stats, nodes/proxy, nodes/metrics, pods, namespaces, services, endpoints, events, replicationcontrollers, resourcequotas, persistentvolumes, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [replicasets, deployments, daemonsets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: qa-otel-collector }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: qa-otel-collector }
+subjects: [{ kind: ServiceAccount, name: otel-collector, namespace: shop }]
+---
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata: { name: node }
+spec:
+  mode: daemonset
+  image: otel/opentelemetry-collector-contrib:0.139.0
+  serviceAccount: otel-collector
+  tolerations: [{ operator: Exists }]
+  env:
+    - { name: K8S_NODE_NAME, valueFrom: { fieldRef: { fieldPath: spec.nodeName } } }
+    - { name: NOCHAOS_TOKEN, valueFrom: { secretKeyRef: { name: nochaos, key: token } } }
+  config:
+    receivers:
+      kubeletstats:
+        collection_interval: 20s
+        auth_type: serviceAccount
+        endpoint: https://${env:K8S_NODE_NAME}:10250
+        insecure_skip_verify: true
+        metric_groups: [node, pod, container]
+    processors:
+      k8sattributes: { passthrough: false }
+      resource/cluster: { attributes: [{ key: k8s.cluster.name, value: qa-operator, action: upsert }] }
+      batch: {}
+    exporters:
+      otlphttp/nochaos:
+        endpoint: https://ingest.nochaos.io
+        headers: { Authorization: "Bearer ${env:NOCHAOS_TOKEN}" }
+    service:
+      pipelines:
+        metrics: { receivers: [kubeletstats], processors: [k8sattributes, resource/cluster, batch], exporters: [otlphttp/nochaos] }
+---
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata: { name: cluster }
+spec:
+  mode: deployment
+  replicas: 1
+  image: otel/opentelemetry-collector-contrib:0.139.0
+  serviceAccount: otel-collector
+  env:
+    - { name: NOCHAOS_TOKEN, valueFrom: { secretKeyRef: { name: nochaos, key: token } } }
+  config:
+    receivers:
+      k8s_cluster:
+        collection_interval: 20s
+        node_conditions_to_report: [Ready, MemoryPressure]
+        allocatable_types_to_report: [cpu, memory]
+    processors:
+      resource/cluster: { attributes: [{ key: k8s.cluster.name, value: qa-operator, action: upsert }] }
+      batch: {}
+    exporters:
+      otlphttp/nochaos:
+        endpoint: https://ingest.nochaos.io
+        headers: { Authorization: "Bearer ${env:NOCHAOS_TOKEN}" }
+    service:
+      pipelines:
+        metrics: { receivers: [k8s_cluster], processors: [resource/cluster, batch], exporters: [otlphttp/nochaos] }

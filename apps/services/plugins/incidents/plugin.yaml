@@ -1,0 +1,34 @@
+apiVersion: nochaos.io/plugin/v1
+id: incidents
+name: Incidents
+version: 0.1.0
+summary: 'Incident management: severity, status, commander, timeline, linked alerts and services.'
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+api:
+    - method: DELETE
+      path: /api/incidents/{id}
+      access: write
+    - method: GET
+      path: /api/incidents
+      access: read
+    - method: GET
+      path: /api/incidents/{id}
+      access: read
+    - method: POST
+      path: /api/incidents
+      access: write
+    - method: POST
+      path: /api/incidents/{id}/notes
+      access: write
+    - method: PUT
+      path: /api/incidents/{id}
+      access: write
+ui:
+    nav:
+        - group: respond
+          path: /incidents
+          label: Incidents
+tools:
+    - postgresql

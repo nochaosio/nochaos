@@ -1,0 +1,28 @@
+apiVersion: nochaos.io/plugin/v1
+id: catalog
+name: Service catalog
+version: 0.1.0
+summary: Owner, team, tier, runbook and scorecard of every service.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+api:
+    - method: DELETE
+      path: /api/catalog/{service}
+      access: write
+    - method: GET
+      path: /api/catalog
+      access: read
+    - method: GET
+      path: /api/catalog/{service}
+      access: read
+    - method: PUT
+      path: /api/catalog/{service}
+      access: write
+ui:
+    nav:
+        - group: apm
+          path: /catalog
+          label: Service catalog
+tools:
+    - postgresql

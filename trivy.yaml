@@ -1,0 +1,13 @@
+# Trivy settings for scan-source (ci.yml); trivy reads ./trivy.yaml by default.
+scan:
+  # Sample applications and manifests the end-to-end tests run in throwaway
+  # containers and kind clusters: telemetry sources, not part of the platform.
+  skip-dirs:
+    - e2e/stacks
+    - e2e/demos
+    - e2e/qa
+misconfiguration:
+  helm:
+    # tenant-stack refuses to render without a namespace (as Helm does).
+    set:
+      - namespace=scan

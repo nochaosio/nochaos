@@ -1,0 +1,44 @@
+apiVersion: nochaos.io/plugin/v1
+id: logs
+name: Logs
+version: 0.1.0
+summary: The log explorer and the patterns your logs repeat.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - logs-store
+flag:
+    default: true
+api:
+    - method: GET
+      path: /api/logs/patterns
+      access: read
+    - method: GET
+      path: /api/logs/patterns/{id}
+      access: read
+    - method: GET
+      path: /api/query/logs
+      access: read
+    - method: GET
+      path: /api/query/logs/fields
+      access: read
+ui:
+    nav:
+        - group: explore
+          path: /logs
+          label: Logs
+        - group: explore
+          path: /log-patterns
+          label: Log patterns
+alertKinds:
+    - logs
+mcpTools:
+    - get_log_pattern
+    - list_log_fields
+    - list_log_patterns
+    - query_logs
+tools:
+    - victorialogs
+    - flink
+    - grafana

@@ -1,0 +1,11 @@
+# Layered last: the key for the collector, and the frontend on :18080 (8080 is often taken).
+services:
+  otel-collector:
+    environment:
+      NOCHAOS_TOKEN: ${NOCHAOS_TOKEN:?API key of the environment}
+    # the collector's own counters for demos/ledger.mjs
+    ports:
+      - "127.0.0.1:18888:8888"
+  frontend-proxy:
+    ports: !override
+      - "18080:${ENVOY_PORT}"

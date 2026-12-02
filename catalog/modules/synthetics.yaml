@@ -1,0 +1,47 @@
+id: synthetics
+name: Synthetic probes
+summary: HTTP, TCP, ICMP and DNS probes run by the platform against the account's endpoints, with reusable probe modules.
+flag_default: false
+menu:
+  - {group: Reliability, label: Synthetic probes, path: /probes}
+  - {group: Reliability, label: Probe modules, path: /probe-modules}
+portal:
+  - apps/portal/src/pages/Probes.jsx
+  - apps/portal/src/pages/ProbeDetail.jsx
+  - apps/portal/src/pages/ProbeModules.jsx
+  - apps/portal/src/components/ProbeParts.jsx
+  - apps/portal/src/lib/probes.js
+backend:
+  - apps/services/internal/probes
+  - apps/services/internal/api/probes.go
+  - apps/services/internal/api/probes_routes.go
+  - apps/services/plugins/synthetics/plugin.yaml
+binaries:
+  - apps/services/cmd/prober
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [probes, probe_modules, probe_results]
+  stores: []
+tools: [postgresql]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/probes/probes_test.go
+    - apps/services/internal/probes/store_integration_test.go
+    - apps/services/internal/api/probes_test.go
+    - apps/portal/src/lib/probes.test.js
+  e2e: []
+docs:
+  internal: docs/modules/synthetics.md
+  topic: [docs/synthetics.md]
+maturity:
+  score: 4
+  assessed: "2026-11-23"
+  left:
+    - No open item in docs/maturity.md
+    - One probe location only
+    - Results in PostgreSQL without rollup
+    - No dedicated e2e suite (seen in code)
+migration_step: 1

@@ -1,0 +1,17 @@
+apiVersion: nochaos.io/plugin/v1
+id: internet-status
+name: Internet status
+version: 0.1.1
+summary: >-
+  The official status of the services teams depend on (AWS, Cloudflare,
+  GitHub, OpenAI and 24 more), read every 2 minutes: the globe of the top bar.
+requires:
+  nochaos: ">=0.0.1 <1"
+  # The platform must be able to reach the public status pages.
+  capabilities: [internet-egress]
+flag:
+  default: true
+api:
+  - {method: GET, path: /api/internet-status, access: read}
+jobs:
+  - {name: poll, every: 2m}

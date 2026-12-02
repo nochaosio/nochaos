@@ -1,0 +1,49 @@
+apiVersion: nochaos.io/plugin/v1
+id: slo
+name: SLOs
+version: 0.1.0
+summary: Service level objectives, error budgets and burn-rate alerts.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - metrics-store
+        - stream-aggregation
+    plugins:
+        - apm
+flag:
+    default: true
+api:
+    - method: DELETE
+      path: /api/slos/{id}
+      access: write
+    - method: GET
+      path: /api/slos
+      access: read
+    - method: GET
+      path: /api/slos/{id}
+      access: read
+    - method: POST
+      path: /api/slos
+      access: write
+    - method: POST
+      path: /api/slos/preview
+      access: read
+    - method: PUT
+      path: /api/slos/{id}
+      access: write
+ui:
+    nav:
+        - group: reliability
+          path: /slos
+          label: SLOs
+configKinds:
+    - SLO
+alertKinds:
+    - slo
+mcpTools:
+    - get_slo
+    - list_slos
+tools:
+    - victoriametrics
+    - flink

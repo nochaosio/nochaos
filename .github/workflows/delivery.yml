@@ -1,0 +1,247 @@
+name: Delivery
+
+# Test what changed and build only the images whose code changed (tags are
+# content hashes, scripts/registry-images.sh). It never deploys anything.
+# Runs on the org's self-hosted runners (label "proxmox"): on the LAN, next
+# to the registry, and without hosted-runner minutes.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer push supersedes an older run.
+concurrency:
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CRANE_VERSION: v0.22.1
+
+jobs:
+  changes:
+    runs-on: proxmox
+    permissions:
+      contents: read
+    outputs:
+      go: ${{ steps.diff.outputs.go }}
+      web: ${{ steps.diff.outputs.web }}
+      flink: ${{ steps.diff.outputs.flink }}
+      python: ${{ steps.diff.outputs.python }}
+      flow: ${{ steps.diff.outputs.flow }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          # Pull requests compare with their base, pushes with the previous push.
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Unknown base (new branch, manual run): test everything.
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files="apps/services/ apps/portal/ apps/flink-jobs/ apps/flow/ dev/"
+          else
+            files="$(git diff --name-only "$BASE" HEAD)"
+          fi
+          has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
+          {
+            # Go tests read the flags, the tenant-stack dedup and the make dev
+            # pipeline and edge (redq, authz, api, nochaos-admin).
+            echo "go=$(has '^(apps/services/|infra/flags/|infra/charts/tenant-stack/|dev/config/(pipeline|envoy)\.yaml)')"
+            echo "web=$(has '^apps/(portal|sdk-browser)/')"
+            echo "flink=$(has '^apps/flink-jobs/')"
+            # dev/ tools (make dev stacks) and the tenant chart they render.
+            echo "python=$(has '^(dev/|infra/charts/tenant-stack/)')"
+            # Telemetry Flow lab (module flow): its own code.
+            echo "flow=$(has '^apps/flow/')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  test-go:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: proxmox
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/services/go.mod
+          cache-dependency-path: apps/services/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./... && go vet -tags integration ./...
+      # Config in apps/services/.golangci.yml; also lints the integration tag.
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: apps/services
+      - name: Unit tests (with the architecture test and the race detector)
+        run: go test -race ./...
+      - name: Integration tests (throwaway PostgreSQL and Redis)
+        run: |
+          docker run -d --name it-pg -e POSTGRES_PASSWORD=it -e POSTGRES_DB=oop -p 127.0.0.1:55432:5432 postgres:18-alpine >/dev/null
+          docker run -d --name it-redis -p 127.0.0.1:56379:6379 redis:8-alpine >/dev/null
+          until docker exec it-pg pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
+          DATABASE_URL=postgres://postgres:it@127.0.0.1:55432/oop REDIS_ADDR=127.0.0.1:56379 \
+            go test -count=1 -tags integration ./internal/...
+
+  test-web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            apps/portal/package-lock.json
+            apps/sdk-browser/package-lock.json
+      - name: Browser SDK
+        working-directory: apps/sdk-browser
+        run: npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build
+      - name: Portal
+        working-directory: apps/portal
+        run: npm ci --no-audit --no-fund && npx vitest run && npx vite build
+
+  test-flink:
+    needs: changes
+    if: needs.changes.outputs.flink == 'true'
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ hashFiles('apps/flink-jobs/pom.xml') }}
+          restore-keys: m2-
+      # verify: unit tests, then the *IT classes through failsafe (each skips
+      # itself unless its environment names the service it needs).
+      - name: Maven tests
+        run: |
+          docker run --rm -v "$PWD/apps/flink-jobs:/src" -v "$HOME/.m2:/root/.m2" -w /src \
+            maven:3.10-eclipse-temurin-21 sh -c 'mvn -q verify; s=$?; chown -R '"$(id -u):$(id -g)"' target /root/.m2; exit $s'
+
+  test-python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet 'PyYAML==6.0.3'
+      - name: dev/ unit tests
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m unittest discover -s dev -p 'test_*.py'
+
+  # Telemetry Flow lab (apps/flow, module flow): the engine's JUnit tests, then
+  # the lab's fast HTTP tests against one standalone process built from its
+  # Dockerfile (no Kafka: bounded captures and batch SQL only). The tests that
+  # need the whole compose stack (continuous jobs over Kafka, recovery,
+  # isolation, browser) or run for minutes (sustained, high-volume,
+  # throughput, scaling) stay manual: apps/flow/README.md and VALIDATION.md.
+  test-flow:
+    needs: changes
+    if: needs.changes.outputs.flow == 'true'
+    runs-on: proxmox
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: m2-flow-${{ hashFiles('apps/flow/pom.xml') }}
+          restore-keys: m2-flow-
+      - name: Maven tests
+        run: |
+          docker run --rm -v "$PWD/apps/flow:/src" -v "$HOME/.m2:/root/.m2" -w /src \
+            maven:3.10-eclipse-temurin-21 sh -c 'mvn -q verify; s=$?; chown -R '"$(id -u):$(id -g)"' target /root/.m2; exit $s'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: UI checks (static)
+        working-directory: apps/flow
+        run: node --test tests/ui-static.test.mjs
+      - name: HTTP tests against a standalone lab
+        working-directory: apps/flow
+        run: |
+          docker build -q -t "flow-ci:$GITHUB_RUN_ID" . >/dev/null
+          docker run -d --rm --name "flow-ci-$GITHUB_RUN_ID" -p 127.0.0.1::8787 -e JAVA_TOOL_OPTIONS=-Xmx768m "flow-ci:$GITHUB_RUN_ID" >/dev/null
+          trap 'docker rm -f "flow-ci-$GITHUB_RUN_ID" >/dev/null 2>&1; docker rmi "flow-ci:$GITHUB_RUN_ID" >/dev/null 2>&1 || true' EXIT
+          POC_URL="http://$(docker port "flow-ci-$GITHUB_RUN_ID" 8787/tcp | head -1)"
+          export POC_URL
+          for _ in $(seq 90); do curl -sf "$POC_URL/api/health" >/dev/null && break; sleep 2; done
+          npm run test:fast
+
+  # Every image in parallel; one whose tag is already in the registry
+  # finishes in seconds. Skipped test jobs (nothing changed there) count as ok.
+  images:
+    needs: [test-go, test-web, test-flink, test-python, test-flow]
+    if: >-
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: proxmox
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        image: [services, portal, flink-jobs, grafana, jaeger-ui, flow, flow-generator]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: crane
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          base="https://github.com/google/go-containerregistry/releases/download/$CRANE_VERSION"
+          curl -fsSL "$base/go-containerregistry_Linux_x86_64.tar.gz" -o "$RUNNER_TEMP/crane.tgz"
+          curl -fsSL "$base/checksums.txt" | grep ' go-containerregistry_Linux_x86_64.tar.gz$' \
+            | sed "s#  .*#  $RUNNER_TEMP/crane.tgz#" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/crane.tgz" -C "$RUNNER_TEMP/bin" crane
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          buildkitd-config-inline: |
+            [registry."${{ vars.REGISTRY }}"]
+              http = true
+              insecure = true
+      - name: Build and push (if the registry lacks this content)
+        env:
+          BUILDX: "1"
+          REGISTRY: ${{ vars.REGISTRY }}
+          REGISTRY_USER: push
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: scripts/registry-images.sh push "${{ matrix.image }}"
+
+  # No deploy from here: a push builds and tests the community edition only.

@@ -1,0 +1,63 @@
+apiVersion: nochaos.io/plugin/v1
+id: synthetics
+name: Synthetic probes
+version: 0.1.0
+summary: HTTP, TCP, ICMP and DNS probes run by the platform against your endpoints.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+api:
+    - method: DELETE
+      path: /api/probe-modules/{id}
+      access: write
+    - method: DELETE
+      path: /api/probes/{id}
+      access: write
+    - method: GET
+      path: /api/probe-modules
+      access: read
+    - method: GET
+      path: /api/probes
+      access: read
+    - method: GET
+      path: /api/probes/{id}
+      access: read
+    - method: GET
+      path: /api/probes/{id}/results
+      access: read
+    - method: POST
+      path: /api/probe-modules
+      access: write
+    - method: POST
+      path: /api/probes
+      access: write
+    - method: POST
+      path: /api/probes/test
+      access: write
+    - method: POST
+      path: /api/probes/{id}/enabled
+      access: write
+    - method: POST
+      path: /api/probes/{id}/run
+      access: write
+    - method: PUT
+      path: /api/probe-modules/{id}
+      access: write
+    - method: PUT
+      path: /api/probes/{id}
+      access: write
+ui:
+    nav:
+        - group: reliability
+          path: /probes
+          label: Synthetic probes
+        - group: reliability
+          path: /probe-modules
+          label: Probe modules
+configKinds:
+    - Probe
+    - ProbeModule
+alertKinds:
+    - probe
+tools:
+    - postgresql

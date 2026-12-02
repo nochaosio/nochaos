@@ -1,0 +1,2 @@
+# logs
+Log explorer and Log patterns. Sends 50 log lines of one service in three templates (30 INFO logins, 15 ERROR payment failures, 5 WARN cache misses) with attributes and trace correlation, gzip and plain; checks LogsQL counts per severity and attribute through the explorer's datasource, the mined patterns (templates, counts, severity, masking, filters, detail) and both screens, including the embedded Grafana explorer.

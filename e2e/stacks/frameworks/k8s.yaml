@@ -1,0 +1,222 @@
+# The framework matrix in Kubernetes (kind cluster of `make up`): the same
+# images as compose.yaml, loaded with `kind load docker-image`, sending to the
+# platform's gateway inside the cluster (ingest.localtest.me through the
+# gateway service IP via hostAliases, like tests/k8s-agent.yaml).
+# Replace __TOKEN__ (ingest API key) and __EDGE_IP__ (ingest address) before applying.
+apiVersion: v1
+kind: Namespace
+metadata: {name: tf}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: oop-key, namespace: tf}
+stringData:
+  OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer%20__TOKEN__"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: otel-env, namespace: tf}
+data:
+  OTEL_EXPORTER_OTLP_ENDPOINT: https://ingest.localtest.me   # in-cluster the gateway listens on 443; 8443 is the kind host mapping
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_CERTIFICATE: /etc/oop-ca/ca.crt
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  OTEL_METRIC_EXPORT_TIMEOUT: "10000"
+  OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+  OTEL_NODE_RESOURCE_DETECTORS: env,host,os,process
+  REDIS_HOST: tf-redis
+  REDIS_ADDR: tf-redis:6379
+  DATABASE_URL: postgres://tf:tf@tf-postgres:5432/shop
+  MONGO_URL: mongodb://tf-mongo:27017/shop   # Spring Data needs the database in the url; the other drivers accept it
+  SPRING_DATASOURCE_URL: jdbc:postgresql://tf-postgres:5432/shop
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: oop-ca, namespace: tf}
+data:
+  ca.crt: "__CA__"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: tf-redis, namespace: tf}
+spec:
+  selector: {matchLabels: {app: tf-redis}}
+  template:
+    metadata: {labels: {app: tf-redis}}
+    spec:
+      containers: [{name: redis, image: redis:8-alpine, ports: [{containerPort: 6379}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: tf-redis, namespace: tf}
+spec: {selector: {app: tf-redis}, ports: [{port: 6379}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: tf-postgres, namespace: tf}
+spec:
+  selector: {matchLabels: {app: tf-postgres}}
+  template:
+    metadata: {labels: {app: tf-postgres}}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env: [{name: POSTGRES_USER, value: tf}, {name: POSTGRES_PASSWORD, value: tf}, {name: POSTGRES_DB, value: shop}]
+          ports: [{containerPort: 5432}]
+          readinessProbe: {exec: {command: [pg_isready, -U, tf, -d, shop]}, periodSeconds: 3}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: tf-postgres, namespace: tf}
+spec: {selector: {app: tf-postgres}, ports: [{port: 5432}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: tf-mongo, namespace: tf}
+spec:
+  selector: {matchLabels: {app: tf-mongo}}
+  template:
+    metadata: {labels: {app: tf-mongo}}
+    spec:
+      containers: [{name: mongo, image: mongo:8.0, ports: [{containerPort: 27017}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: tf-mongo, namespace: tf}
+spec: {selector: {app: tf-mongo}, ports: [{port: 27017}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: java-spring, namespace: tf}
+spec:
+  selector: {matchLabels: {app: java-spring}}
+  template:
+    metadata: {labels: {app: java-spring}}
+    spec:
+      hostAliases: [{ip: "__EDGE_IP__", hostnames: [ingest.localtest.me]}]
+      containers:
+        - name: app
+          image: tf-java-spring:latest
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env: [{name: OTEL_SERVICE_NAME, value: tf-java-spring}]
+          envFrom: [{configMapRef: {name: otel-env}}, {secretRef: {name: oop-key}}]
+          volumeMounts: [{name: ca, mountPath: /etc/oop-ca, readOnly: true}]
+          # TCP, not GET /ok: agents trace probe requests, which would add to the counted calls.
+          readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+      volumes: [{name: ca, configMap: {name: oop-ca}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: java-spring, namespace: tf}
+spec: {selector: {app: java-spring}, ports: [{port: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: python-fastapi, namespace: tf}
+spec:
+  selector: {matchLabels: {app: python-fastapi}}
+  template:
+    metadata: {labels: {app: python-fastapi}}
+    spec:
+      hostAliases: [{ip: "__EDGE_IP__", hostnames: [ingest.localtest.me]}]
+      containers:
+        - name: app
+          image: tf-python-fastapi:latest
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env: [{name: OTEL_SERVICE_NAME, value: tf-python-fastapi}]
+          envFrom: [{configMapRef: {name: otel-env}}, {secretRef: {name: oop-key}}]
+          volumeMounts: [{name: ca, mountPath: /etc/oop-ca, readOnly: true}]
+          # TCP, not GET /ok: agents trace probe requests, which would add to the counted calls.
+          readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+      volumes: [{name: ca, configMap: {name: oop-ca}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: python-fastapi, namespace: tf}
+spec: {selector: {app: python-fastapi}, ports: [{port: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: go-chi, namespace: tf}
+spec:
+  selector: {matchLabels: {app: go-chi}}
+  template:
+    metadata: {labels: {app: go-chi}}
+    spec:
+      hostAliases: [{ip: "__EDGE_IP__", hostnames: [ingest.localtest.me]}]
+      containers:
+        - name: app
+          image: tf-go-chi:latest
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env: [{name: OTEL_SERVICE_NAME, value: tf-go-chi}]
+          envFrom: [{configMapRef: {name: otel-env}}, {secretRef: {name: oop-key}}]
+          volumeMounts: [{name: ca, mountPath: /etc/oop-ca, readOnly: true}]
+          # TCP, not GET /ok: agents trace probe requests, which would add to the counted calls.
+          readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+      volumes: [{name: ca, configMap: {name: oop-ca}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: go-chi, namespace: tf}
+spec: {selector: {app: go-chi}, ports: [{port: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: node-fastify, namespace: tf}
+spec:
+  selector: {matchLabels: {app: node-fastify}}
+  template:
+    metadata: {labels: {app: node-fastify}}
+    spec:
+      hostAliases: [{ip: "__EDGE_IP__", hostnames: [ingest.localtest.me]}]
+      containers:
+        - name: app
+          image: tf-node-fastify:latest
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env: [{name: OTEL_SERVICE_NAME, value: tf-node-fastify}]
+          envFrom: [{configMapRef: {name: otel-env}}, {secretRef: {name: oop-key}}]
+          volumeMounts: [{name: ca, mountPath: /etc/oop-ca, readOnly: true}]
+          # TCP, not GET /ok: agents trace probe requests, which would add to the counted calls.
+          readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+      volumes: [{name: ca, configMap: {name: oop-ca}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: node-fastify, namespace: tf}
+spec: {selector: {app: node-fastify}, ports: [{port: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: dotnet-minimal, namespace: tf}
+spec:
+  selector: {matchLabels: {app: dotnet-minimal}}
+  template:
+    metadata: {labels: {app: dotnet-minimal}}
+    spec:
+      hostAliases: [{ip: "__EDGE_IP__", hostnames: [ingest.localtest.me]}]
+      containers:
+        - name: app
+          image: tf-dotnet-minimal:latest
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          # Npgsql takes a keyword connection string, not a postgres:// url.
+          env: [{name: OTEL_SERVICE_NAME, value: tf-dotnet-minimal}, {name: DATABASE_URL, value: "Host=tf-postgres;Username=tf;Password=tf;Database=shop"}]
+          envFrom: [{configMapRef: {name: otel-env}}, {secretRef: {name: oop-key}}]
+          volumeMounts: [{name: ca, mountPath: /etc/oop-ca, readOnly: true}]
+          # TCP, not GET /ok: agents trace probe requests, which would add to the counted calls.
+          readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+      volumes: [{name: ca, configMap: {name: oop-ca}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: dotnet-minimal, namespace: tf}
+spec: {selector: {app: dotnet-minimal}, ports: [{port: 8080}]}

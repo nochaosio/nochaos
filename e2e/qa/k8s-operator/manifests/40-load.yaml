@@ -1,0 +1,18 @@
+# Carga conhecida: 60 x GET /checkout (frontend -> inventory, petclinic,
+# aspnetapp, pricing) e 6 x GET /fail (frontend -> petclinic /owners/1/pets/99999, pet inexistente).
+apiVersion: batch/v1
+kind: Job
+metadata: { name: load }
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: load
+          image: curlimages/curl:8.16.0
+          command: ["sh", "-c"]
+          args:
+            - |
+              for i in $(seq 1 60); do echo "checkout $i $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 http://frontend:8080/checkout?i=$i)"; sleep 0.5; done
+              for i in $(seq 1 6); do echo "fail $i $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 http://frontend:8080/fail?i=$i)"; sleep 0.5; done

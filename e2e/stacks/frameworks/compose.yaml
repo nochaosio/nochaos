@@ -1,0 +1,96 @@
+# Framework matrix (stacks/frameworks/README.md): one app per
+# language and framework, every one of them talking to Redis, PostgreSQL and MongoDB
+# and able to call the others (/chain), all with the same endpoint contract.
+# Joins the make dev network and sends to the public ingest with the "testing" key:
+#   OOP_TOKEN=... docker compose -f compose.yaml -p tf up -d --build
+name: tf
+
+x-otel: &otel
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://edge:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer%20${OOP_TOKEN:?set OOP_TOKEN}"
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  OTEL_METRIC_EXPORT_TIMEOUT: "10000"
+  OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tf
+
+networks:
+  default:
+    name: oop-dev_default
+    external: true
+
+services:
+  tf-postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: tf, POSTGRES_PASSWORD: tf, POSTGRES_DB: shop}
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U tf -d shop"], interval: 3s, retries: 30}
+  tf-redis:
+    image: redis:8-alpine
+  tf-mongo:
+    image: mongo:8.0
+
+  java-spring:
+    build: java-spring
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: tf-java-spring
+    depends_on: {tf-postgres: {condition: service_healthy}, tf-redis: {condition: service_started}, tf-mongo: {condition: service_started}}
+  # The same FastAPI image behind a gateway collector: the app exports plain
+  # OTLP/HTTP to tf-gateway, which holds the key ("app -> collector -> platform").
+  python-fastapi-gw:
+    build: python-fastapi
+    environment:
+      OTEL_SERVICE_NAME: tf-python-fastapi-gw
+      OTEL_RESOURCE_ATTRIBUTES: service.version=1.0.0,service.namespace=tf
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tf-gateway:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+    depends_on: {tf-gateway: {condition: service_started}, tf-postgres: {condition: service_healthy}, tf-redis: {condition: service_started}, tf-mongo: {condition: service_started}}
+  tf-gateway:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    command: [--config=/etc/otelcol/gateway.yaml]
+    volumes: [{type: bind, source: ./collector/gateway.yaml, target: /etc/otelcol/gateway.yaml, read_only: true}]
+    environment: {OOP_TOKEN: "${OOP_TOKEN}"}
+  # Host agent model: hostmetrics of this machine as host tf-host-1.
+  host-agent:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    command: [--config=/etc/otelcol/host-agent.yaml]
+    volumes:
+      - {type: bind, source: ./collector/host-agent.yaml, target: /etc/otelcol/host-agent.yaml, read_only: true}
+      - {type: bind, source: /, target: /hostfs, read_only: true}
+    environment: {OOP_TOKEN: "${OOP_TOKEN}"}
+    pid: host
+  python-fastapi:
+    build: python-fastapi
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: tf-python-fastapi
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+    depends_on: {tf-postgres: {condition: service_healthy}, tf-redis: {condition: service_started}, tf-mongo: {condition: service_started}}
+  go-chi:
+    build: go-chi
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: tf-go-chi
+    depends_on: {tf-postgres: {condition: service_healthy}, tf-redis: {condition: service_started}, tf-mongo: {condition: service_started}}
+  node-fastify:
+    build: node-fastify
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: tf-node-fastify
+      OTEL_NODE_RESOURCE_DETECTORS: env,host,os,process
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+    depends_on: {tf-postgres: {condition: service_healthy}, tf-redis: {condition: service_started}, tf-mongo: {condition: service_started}}
+  dotnet-minimal:
+    build: dotnet-minimal
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: tf-dotnet-minimal
+    depends_on: {tf-postgres: {condition: service_healthy}, tf-redis: {condition: service_started}, tf-mongo: {condition: service_started}}

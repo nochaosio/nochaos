@@ -1,0 +1,41 @@
+apiVersion: nochaos.io/plugin/v1
+id: events
+name: Events
+version: 0.1.0
+summary: 'Business events: explorer, facets and read-only SQL.'
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - events-store
+flag:
+    default: true
+api:
+    - method: GET
+      path: /api/events/facets
+      access: read
+    - method: GET
+      path: /api/events/histogram
+      access: read
+    - method: GET
+      path: /api/events/search
+      access: read
+    - method: POST
+      path: /api/events
+      access: admin
+    - method: POST
+      path: /api/events/sql
+      access: read
+ui:
+    nav:
+        - group: explore
+          path: /events
+          label: Events
+alertKinds:
+    - events
+mcpTools:
+    - query_events_sql
+    - search_events
+tools:
+    - clickhouse
+    - vector

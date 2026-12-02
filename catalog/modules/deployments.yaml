@@ -1,0 +1,44 @@
+id: deployments
+name: Deployments
+summary: New versions of a service found from service.version on spans, with a regression verdict per operation.
+flag_default: false
+menu:
+  - {group: APM, label: Deployments, path: /deployments}
+portal:
+  - apps/portal/src/pages/Deployments.jsx
+  - apps/portal/src/lib/deployments.js
+backend:
+  - apps/services/plugins/deployments/plugin.yaml
+  - apps/services/internal/api/analytics_deployments.go
+  - apps/services/internal/api/analytics_routes.go
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/deploy
+binaries:
+  - apps/services/cmd/api
+  - apps/services/cmd/mcp
+jobs: [retention]
+flink_jobs: [trace-analytics]
+storage:
+  postgres_tables: [deployments, deployment_operations]
+  stores: [kafka]
+tools: [flink, kafka, postgresql]
+depends_on: [apm]
+tests:
+  unit:
+    - apps/services/internal/api/analytics_deployments_test.go
+    - apps/services/internal/api/analytics_deployments_integration_test.go
+    - apps/portal/src/lib/deployments.test.js
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/deploy
+  e2e:
+    - e2e/suites/apm
+docs:
+  internal: docs/modules/deployments.md
+  topic: [docs/decisions.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - "Latency quantiles are coarse (about 35 % off on p50 in the campaign)"
+    - "Verdict needs 5 minutes of the new version and was not observed in the campaign"
+    - "No pipeline-not-running state when the stream job is stopped (seen in code)"
+    - "At most 100 operations per service are compared (seen in code)"
+migration_step: 1

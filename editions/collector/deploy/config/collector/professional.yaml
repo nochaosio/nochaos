@@ -1,0 +1,81 @@
+# Profile professional, gateway tier: authenticates, stamps the environment,
+# protects sensitive data and hands everything to Kafka. Once a client gets
+# a 2xx, the data is in Kafka and survives a store or consumer outage.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  apikeyauth:
+    keys_file: /etc/nochaos/apikeys.yaml
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+        auth:
+          authenticator: apikeyauth
+      http:
+        endpoint: 0.0.0.0:4318
+        auth:
+          authenticator: apikeyauth
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  resource/environment:
+    attributes:
+      - key: deployment.environment.name
+        from_context: auth.environment
+        action: upsert
+  privacy: {}
+  batch:
+    send_batch_size: 2048
+    timeout: 1s
+
+exporters:
+  kafka:
+    brokers: ["${env:KAFKA_BROKERS}"]
+    traces:
+      topic: otlp_spans
+      encoding: otlp_proto
+    metrics:
+      topic: otlp_metrics
+      encoding: otlp_proto
+    logs:
+      topic: otlp_logs
+      encoding: otlp_proto
+    partition_traces_by_id: true
+    producer:
+      # Wait for every in-sync replica: with min.insync.replicas=2 an accepted
+      # batch survives the loss of a broker.
+      required_acks: -1
+      compression: zstd
+      max_message_bytes: 8000000
+
+service:
+  extensions: [health_check, apikeyauth]
+  telemetry:
+    metrics:
+      readers:
+        - periodic:
+            interval: 30000
+            exporter:
+              otlp:
+                protocol: http/protobuf
+                endpoint: http://victoriametrics:8428/opentelemetry/v1/metrics
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/environment, privacy, batch]
+      exporters: [kafka]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/environment, privacy, batch]
+      exporters: [kafka]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/environment, privacy, batch]
+      exporters: [kafka]

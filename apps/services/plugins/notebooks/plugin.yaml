@@ -1,0 +1,33 @@
+apiVersion: nochaos.io/plugin/v1
+id: notebooks
+name: Notebooks
+version: 0.1.0
+summary: 'Investigation notebooks: markdown next to live query cells.'
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+api:
+    - method: DELETE
+      path: /api/notebooks/{id}
+      access: write
+    - method: GET
+      path: /api/notebooks
+      access: read
+    - method: GET
+      path: /api/notebooks/{id}
+      access: read
+    - method: POST
+      path: /api/notebooks
+      access: write
+    - method: PUT
+      path: /api/notebooks/{id}
+      access: write
+ui:
+    nav:
+        - group: dashboards
+          path: /notebooks
+          label: Notebooks
+configKinds:
+    - Notebook
+tools:
+    - postgresql

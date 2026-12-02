@@ -1,0 +1,12 @@
+# Paths semgrep skips in CI (ci.yml static-analysis), each with its reason.
+:include .gitignore
+node_modules/
+# Sample applications the end-to-end tests instrument and run in throwaway
+# containers: they are telemetry sources, not part of the platform, and run
+# as root or call URLs from requests on purpose.
+e2e/stacks/
+e2e/demos/
+e2e/qa/languages/
+e2e/qa/k8s-operator/apps/
+# Vendored, minified third-party bundles.
+apps/flow/public/vendor/

@@ -1,0 +1,41 @@
+<clickhouse>
+  <profiles>
+    <writer><max_memory_usage>268435456</max_memory_usage><async_insert>1</async_insert><wait_for_async_insert>1</wait_for_async_insert><date_time_input_format>best_effort</date_time_input_format></writer>
+    <reader>
+      <readonly>2</readonly><max_memory_usage>268435456</max_memory_usage><max_execution_time>60</max_execution_time>
+      <!-- readonly=2 lets a query set its own SETTINGS: cap what it may raise (security review L1). -->
+      <constraints>
+        <max_memory_usage><max>268435456</max></max_memory_usage>
+        <max_execution_time><max>60</max></max_execution_time>
+        <max_result_rows><max>100000</max></max_result_rows>
+        <readonly><min>2</min><max>2</max></readonly>
+      </constraints>
+    </reader>
+  </profiles>
+  <users>
+    <default>
+      <networks replace="replace"><ip>::1</ip><ip>127.0.0.1</ip></networks>
+    </default>
+    <writer>
+      <no_password/>
+      <networks><ip>::/0</ip></networks>
+      <profile>writer</profile>
+      <quota>default</quota>
+      <grants><query>GRANT INSERT ON oop.events</query></grants>
+    </writer>
+    <eraser>
+      <no_password/>
+      <networks><ip>::/0</ip></networks>
+      <profile>writer</profile>
+      <quota>default</quota>
+      <grants><query>GRANT SELECT, ALTER DELETE ON oop.events</query><query>GRANT SELECT ON system.parts</query></grants>
+    </eraser>
+    <grafana>
+      <no_password/>
+      <networks><ip>::/0</ip></networks>
+      <profile>reader</profile>
+      <quota>default</quota>
+      <grants><query>GRANT SELECT ON oop.*</query></grants>
+    </grafana>
+  </users>
+</clickhouse>

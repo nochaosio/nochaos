@@ -1,0 +1,27 @@
+apiVersion: nochaos.io/plugin/v1
+id: schema
+name: Schema changes
+version: 0.1.0
+summary: Attribute drift and semantic convention checks on what your services send.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - stream-aggregation
+flag:
+    default: true
+api:
+    - method: GET
+      path: /api/schema/attributes
+      access: read
+    - method: GET
+      path: /api/schema/changes
+      access: read
+    - method: POST
+      path: /api/schema/changes/{id}/ack
+      access: write
+mcpTools:
+    - list_schema_changes
+tools:
+    - flink
+    - postgresql

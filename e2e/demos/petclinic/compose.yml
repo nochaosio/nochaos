@@ -1,0 +1,58 @@
+# Spring PetClinic Microservices (config server, Eureka, API gateway, three services):
+# each JVM runs the OpenTelemetry Java agent from ./agent, configured like the Get started
+# SDK snippet. Download the agent first (see demos/README.md).
+name: petclinic-oma
+# The snippet from Get started, as environment for every JVM (OTel Java agent, http/protobuf, no collector).
+x-otel: &otel
+  JAVA_TOOL_OPTIONS: -javaagent:/otel/opentelemetry-javaagent.jar
+  OTEL_EXPORTER_OTLP_ENDPOINT: https://ingest.nochaos.io
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer%20${NOCHAOS_TOKEN:?API key of the environment}
+  OTEL_RESOURCE_ATTRIBUTES: service.namespace=petclinic
+  MANAGEMENT_TRACING_ENABLED: "false"
+x-svc: &svc
+  volumes: ["./agent:/otel:ro"]
+  deploy: {resources: {limits: {memory: 768M}}}
+  restart: unless-stopped
+x-deps: &deps
+  config-server: {condition: service_healthy}
+  discovery-server: {condition: service_healthy}
+services:
+  config-server:
+    <<: *svc
+    image: springcommunity/spring-petclinic-config-server
+    environment: {<<: *otel, OTEL_SERVICE_NAME: config-server}
+    healthcheck: {test: ["CMD", "curl", "-I", "http://config-server:8888"], interval: 5s, timeout: 5s, retries: 30}
+  discovery-server:
+    <<: *svc
+    image: springcommunity/spring-petclinic-discovery-server
+    environment: {<<: *otel, OTEL_SERVICE_NAME: discovery-server}
+    healthcheck: {test: ["CMD", "curl", "-f", "http://discovery-server:8761"], interval: 5s, timeout: 3s, retries: 30}
+    depends_on: {config-server: {condition: service_healthy}}
+  customers-service:
+    <<: *svc
+    image: springcommunity/spring-petclinic-customers-service
+    environment: {<<: *otel, OTEL_SERVICE_NAME: customers-service}
+    depends_on: *deps
+  visits-service:
+    <<: *svc
+    image: springcommunity/spring-petclinic-visits-service
+    environment: {<<: *otel, OTEL_SERVICE_NAME: visits-service}
+    depends_on: *deps
+  vets-service:
+    <<: *svc
+    image: springcommunity/spring-petclinic-vets-service
+    environment: {<<: *otel, OTEL_SERVICE_NAME: vets-service}
+    depends_on: *deps
+  api-gateway:
+    <<: *svc
+    image: springcommunity/spring-petclinic-api-gateway
+    environment: {<<: *otel, OTEL_SERVICE_NAME: api-gateway}
+    depends_on: *deps
+    ports: ["18081:8080"]
+  load:
+    image: grafana/k6:2.3.0
+    volumes: ["./k6:/scripts:ro"]
+    restart: unless-stopped
+    depends_on: [api-gateway]
+    command: ["run", "/scripts/load.js"]

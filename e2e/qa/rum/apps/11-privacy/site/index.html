@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 privacy</title>
+<!--NOCHAOS-->
+<style>body { font: 16px system-ui, sans-serif; margin: 0; padding: 24px } input { display: block; margin: 6px 0; padding: 6px; width: 320px }</style>
+</head>
+<body>
+  <h1>Sign up</h1>
+  <form onsubmit="event.preventDefault()">
+    <input id="nome" type="text" placeholder="name">
+    <input id="email" type="email" placeholder="e-mail">
+    <input id="senha" type="password" placeholder="password">
+    <input id="tel" type="tel" placeholder="phone">
+    <input id="cartao" type="text" placeholder="card">
+    <textarea id="obs" placeholder="notes"></textarea>
+  </form>
+  <p class="pii">Data subject CPF: 123.456.789-09</p>
+  <div class="secret-block">Bank balance: R$ 98.765,43</div>
+  <p class="publico">Public page text: Promotion QA-PUBLICO</p>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 fetch and XHR</title>
+<!--NOCHAOS-->
+<style>body { font: 16px system-ui, sans-serif; margin: 0; padding: 24px } button { margin: 4px; padding: 8px 12px }</style>
+</head>
+<body>
+  <h1>Network calls</h1>
+  <p>
+    <button id="f200">fetch 200</button>
+    <button id="f404">fetch 404 (with ?token=)</button>
+    <button id="f500">fetch 500</button>
+    <button id="fslow">slow fetch 200 (1.5 s)</button>
+    <button id="frefused">fetch closed port</button>
+    <button id="fabort">fetch aborted</button>
+    <button id="x200">XHR 200</button>
+    <button id="x503">XHR 503</button>
+  </p>
+  <pre id="log"></pre>
+  <script>
+    const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+    const go = (id, fn) => { document.getElementById(id).onclick = fn; };
+    go('f200', () => fetch('/api/ok').then((r) => log('f200 ' + r.status)));
+    go('f404', () => fetch('/api/missing?token=secret-qa-07').then((r) => log('f404 ' + r.status)));
+    go('f500', () => fetch('/api/boom', { method: 'POST', body: '{}' }).then((r) => log('f500 ' + r.status)));
+    go('fslow', () => fetch('/api/ok?delay=1500').then((r) => log('fslow ' + r.status)));
+    go('frefused', () => fetch('http://127.0.0.1:9/api').catch((e) => log('refused ' + e.message)));
+    go('fabort', () => { const c = new AbortController(); fetch('/api/ok?delay=3000', { signal: c.signal }).catch((e) => log('abort ' + e.name)); setTimeout(() => c.abort(), 100); });
+    const xhr = (url) => { const x = new XMLHttpRequest(); x.open('GET', url); x.onloadend = () => log('xhr ' + x.status); x.send(); };
+    go('x200', () => xhr('/api/ok'));
+    go('x503', () => xhr('/api/unavailable'));
+  </script>
+</body>
+</html>

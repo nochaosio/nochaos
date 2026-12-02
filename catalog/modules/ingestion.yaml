@@ -1,0 +1,65 @@
+id: ingestion
+name: Ingestion
+summary: The shared path of every signal, from the edge and key check through the collectors, Kafka and tenant-router to the tenant stores, with the usage stream jobs.
+flag_default: none
+menu: []
+portal:
+  - apps/portal/src/components/IngestionPanel.jsx
+  - apps/portal/src/components/LiveIntake.jsx
+  - apps/portal/src/lib/ingestion.js
+  - apps/portal/src/lib/intake.js
+backend:
+  - apps/services/internal/authz
+  - apps/services/internal/router
+  - apps/services/internal/privacy
+  - apps/services/internal/backends
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/usage
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/insights
+  - apps/flink-jobs/src/main/java/io/nochaos/oop/stream/common
+  - apps/flink-jobs/submit-jobs.sh
+  - dev/compose.yaml
+  - dev/config/envoy.yaml
+  - dev/config/pipeline.yaml
+  - dev/config/pipeline-stream.yaml
+  - dev/config/events-gw.yaml
+binaries: [apps/services/cmd/authz, apps/services/cmd/tenant-router]
+jobs: [events-ready, retention]
+flink_jobs: [usage-aggregator, telemetry-insights]
+storage:
+  postgres_tables: [usage_minute, usage_day, insights_day, insights_services, error_groups, error_minutes]
+  stores: [kafka, redis, victoriametrics, victorialogs, victoriatraces, clickhouse]
+tools: [envoy, opentelemetry-collector, vector, kafka, flink, redis, postgresql]
+depends_on: [platform]
+tests:
+  unit:
+    - apps/services/internal/authz/authz_test.go
+    - apps/services/internal/authz/admission_fake_test.go
+    - apps/services/internal/authz/limits_test.go
+    - apps/services/internal/authz/meter_test.go
+    - apps/services/internal/authz/cache_test.go
+    - apps/services/internal/authz/class_test.go
+    - apps/services/internal/authz/decoded_size_test.go
+    - apps/services/internal/router/router_test.go
+    - apps/services/internal/router/tenantgate_test.go
+    - apps/services/internal/router/privacy_test.go
+    - apps/services/internal/router/exphist_test.go
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/usage/UsageFunctionTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/HllTest.java
+    - apps/flink-jobs/src/test/java/io/nochaos/oop/stream/MeteredBytesTest.java
+    - apps/portal/src/lib/ingestion.test.js
+    - apps/portal/src/lib/intake.test.js
+    - tests/stream.sh
+  e2e:
+    - e2e/suites/onboarding
+    - e2e/suites/settings/test.mjs
+docs:
+  internal: docs/modules/ingestion.md
+  topic: [docs/architecture.md, docs/decisions.md, docs/red-semantics.md]
+maturity:
+  score: null
+  assessed: null
+  left:
+    - Overview ingestion card reads 0 without the usage pipeline, no pipeline-not-running state
+    - dev runs one collector without Kafka (STREAM=1 adds it), a Kubernetes deployment runs gateways and consumers with Kafka
+    - one Flink session cluster shared by every job and tenant
+migration_step: 0

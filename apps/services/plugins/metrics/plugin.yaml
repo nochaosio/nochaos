@@ -1,0 +1,32 @@
+apiVersion: nochaos.io/plugin/v1
+id: metrics
+name: Metrics
+version: 0.1.0
+summary: 'The metrics explorer: PromQL and MetricsQL over everything you send.'
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - metrics-store
+flag:
+    default: true
+api:
+    - method: GET
+      path: /api/query/metrics
+      access: read
+    - method: GET
+      path: /api/query/metrics/labels
+      access: read
+ui:
+    nav:
+        - group: explore
+          path: /metrics
+          label: Metrics
+alertKinds:
+    - metrics
+mcpTools:
+    - list_metric_labels
+    - query_metrics
+tools:
+    - victoriametrics
+    - grafana

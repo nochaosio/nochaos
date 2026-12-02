@@ -1,0 +1,17 @@
+# 1. Store the key
+kubectl create secret generic nochaos \
+  --from-literal=OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer%20<YOUR_API_KEY>"
+
+# 2. Instrumentation resource for the OpenTelemetry Operator
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata: { name: nochaos }
+spec:
+  exporter: { endpoint: https://ingest.nochaos.io }
+  env:
+    - name: OTEL_EXPORTER_OTLP_HEADERS
+      valueFrom: { secretKeyRef: { name: nochaos, key: OTEL_EXPORTER_OTLP_HEADERS } }
+  propagators: [tracecontext, baggage]
+  sampler: { type: parentbased_always_on }   # every trace; the operator warns when it is left unset
+
+# 3. Annotate workloads, e.g. instrumentation.opentelemetry.io/inject-java: "nochaos"

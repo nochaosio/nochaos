@@ -1,0 +1,71 @@
+import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+const base=process.env.POC_URL||'http://127.0.0.1:18787';
+const fixture=JSON.parse(await readFile(new URL('../examples/telemetry.json',import.meta.url),'utf8'));
+const chrome=process.env.CHROME||(existsSync('/Applications/Brave Browser.app/Contents/MacOS/Brave Browser')?'/Applications/Brave Browser.app/Contents/MacOS/Brave Browser':'/usr/bin/chromium');
+const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:['--no-sandbox']});
+const checks=[],errors=[],requests=[];await mkdir('artifacts',{recursive:true});
+try {
+  const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
+  await page.setViewport({width:1512,height:982});await page.goto(base+'/?dev=1',{waitUntil:'networkidle0'});await page.waitForSelector('#health-dot.ready');assert.ok(await page.$('#capture-where'));assert.ok(await page.$('#share-link'));checks.push('Condition field and share link present');
+  assert.equal(await page.$eval('body',e=>getComputedStyle(e).backgroundColor),'rgb(31, 31, 40)');assert.equal(await page.$eval('.panel',e=>getComputedStyle(e).borderRadius),'0px');checks.push('Kanagawa theme and square surfaces kept');
+  assert.equal(await page.evaluate(()=>/[\u00b7\u2192\u2014]/.test(document.body.innerText)),false);
+  assert.equal(await page.evaluate(()=>document.body.innerText.includes('TELEMETRY TRANSFORMATION LAB')),false);
+  assert.equal(await page.$('.pipeline'),null);assert.equal(await page.$('.rail'),null);assert.equal(await page.$('.panel-dot'),null);assert.equal(await page.$eval('.intro h1',e=>e.textContent),'Telemetry query');assert.equal(await page.$eval('#mode-continuous',e=>e.textContent),'Streaming');checks.push('Functional UI without decorative rail, slogan or step numbers');
+  await page.waitForFunction(()=>document.querySelector('#ingest-status').textContent.includes('20 active resources'),{timeout:15000});await page.click('#resource-button');assert.ok(await page.$$eval('#dialog-content tbody tr',rows=>rows.length)>=20);await page.click('#dialog-close');checks.push('20 active OTLP resources visible in the inventory');
+  assert.equal(await page.$eval('#feed-label',e=>e.textContent.trim()),'OTLP');assert.equal(await page.$eval('#input-caption',e=>e.textContent),'No capture yet');assert.equal(await page.$$eval('#input-list .event',e=>e.length),0);assert.equal(await page.$eval('#run',e=>e.disabled),true);
+  await page.click('#input-edit');await page.$eval('#json-input',(e,value)=>e.value=value,JSON.stringify(fixture));await page.click('#use-json');assert.equal(await page.$eval('#input-count',e=>e.textContent),'3');checks.push('Own JSON loaded as input');
+  await page.$eval('#capture-env',e=>e.value='local');await page.$eval('#capture-service',e=>e.value='');
+  await page.click('#capture-button');await page.waitForFunction(()=>!document.querySelector('#run').disabled,{timeout:60000});
+  async function execute(){await page.click('#run');await page.waitForFunction(()=>!document.querySelector('#run').disabled,{timeout:60000});const err=await page.$eval('#error',e=>e.hidden?'':e.textContent);assert.equal(err,'');}
+  for(const preset of ['enrich','filter','aggregate','json']){
+    await page.click(`[data-preset="${preset}"]`);await execute();assert.ok(await page.$eval('#output tbody',e=>e.children.length)>0);checks.push(`Preset ${preset} run on real Flink`);
+  }
+  await page.click('[data-preset="enrich"]');await execute();assert.equal(await page.$eval('#metric-output',e=>e.textContent),'3');assert.ok(await page.$('#output .derived'));
+  await page.click('#output tbody tr');await page.waitForSelector('#dialog[open]');assert.match(await page.$eval('#dialog-content',e=>e.textContent),/Input with the same event_id/);await page.click('#dialog-close');checks.push('Before/after inspection and derived fields');
+  await page.click('#json-view');assert.match(await page.$eval('#output pre',e=>e.textContent),/duration_s/);await page.click('#table-view');
+  await page.click('#plan-button');assert.match(await page.$eval('#dialog-content',e=>e.textContent),/Optimized Execution Plan/);await page.click('#dialog-close');checks.push('Table/JSON switch and real physical plan');
+  await new Promise(r=>setTimeout(r,500));await page.screenshot({path:'artifacts/flow-desktop.png',fullPage:true});
+  for(const size of [{width:1366,height:768},{width:1280,height:720}]){await page.setViewport(size);assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight),false);assert.ok(await page.$eval('footer',e=>e.getBoundingClientRect().bottom<=innerHeight));assert.ok(await page.$eval('#capture-workspace .panel',e=>e.getBoundingClientRect().height>=180));}checks.push('Snapshot fits desktop 1366x768 and 1280x720 with inner scrolling');await page.setViewport({width:1512,height:982});
+  await page.$eval('#sql',e=>{e.value='SELECT missing FROM telemetry';e.dispatchEvent(new Event('input'));});await page.click('#run');await page.waitForFunction(()=>!document.querySelector('#run').disabled,{timeout:60000});assert.equal(await page.$eval('#error',e=>e.hidden),false);assert.match(await page.$eval('#output-caption',e=>e.textContent),/Previous result/);checks.push('SQL error visible without showing an old result as new');
+  await page.click('[data-preset="enrich"]');await execute();
+  // Editing code and reloading must preserve the editor, not overwrite it with a preset.
+  await page.$eval('#sql',e=>{e.value='SELECT event_id FROM telemetry';e.dispatchEvent(new Event('input'));});await page.reload({waitUntil:'networkidle0'});assert.equal(await page.$eval('#sql',e=>e.value),'SELECT event_id FROM telemetry');checks.push('SQL saved locally and restored');
+  await page.click('#capture-button');await page.waitForFunction(()=>!document.querySelector('#run').disabled,{timeout:60000});await page.click('[data-preset="aggregate"]');await execute();
+  await page.setViewport({width:390,height:844});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await new Promise(r=>setTimeout(r,500));await page.screenshot({path:'artifacts/flow-mobile.png',fullPage:true});checks.push('Mobile without horizontal overflow');
+  await page.setViewport({width:1512,height:982});
+  await page.select('#capture-mode','live');await page.$eval('#capture-max-rows',e=>e.value='1000');await page.select('#stream-seconds','10');await page.$eval('#stream-rate',e=>e.value='100');await page.click('#capture-button');
+  await page.waitForFunction(()=>Number(document.querySelector('#live-matched').textContent.replaceAll(',',''))>0,{timeout:40000});
+  await page.click('#stop-stream');await page.waitForFunction(()=>!document.querySelector('#capture-button').disabled,{timeout:40000});
+  assert.match(await page.$eval('#capture-status',e=>e.textContent),/stopped/);assert.equal(await page.$eval('#run',e=>e.disabled),false);
+  await execute();assert.equal(await page.$eval('#metric-input',e=>e.textContent),await page.$eval('#input-count',e=>e.textContent));
+  checks.push('Streaming capture with live counters; manual stop keeps the snapshot');
+  assert.ok((await page.$$('#input-list .event .sig')).length>0);assert.equal(await page.$eval('#export-input',e=>e.disabled),false);checks.push('Input cards show the signal and the snapshot can be exported');
+  await page.screenshot({path:'artifacts/flow-live-capture.png',fullPage:true});
+  await page.click('#mode-continuous');await page.waitForFunction(()=>document.querySelector('#continuous-status').textContent.length>0);await page.$eval('#continuous-env',e=>{e.value='prod';e.dispatchEvent(new Event('input'));});await page.$eval('#continuous-service',e=>{e.value='checkout-api';e.dispatchEvent(new Event('input'));});await page.click('[data-stream-preset="enrich"]');await page.click('#continuous-start');
+  await page.waitForFunction(()=>document.querySelectorAll('#continuous-output tbody tr').length>0,{timeout:60000});
+  assert.equal(await page.$eval('#continuous-start',e=>e.disabled),true);assert.equal(await page.$eval('#continuous-stop',e=>e.disabled),false);assert.equal(await page.$eval('#continuous-stop',e=>getComputedStyle(e).backgroundColor),'rgb(228, 104, 118)');checks.push('Start disabled and Stop highlighted in red while streaming');
+  assert.equal(await page.$eval('#continuous-workspace .session-budget',e=>e.open),false);assert.equal(await page.$eval('#budget-matched',e=>e.disabled),true);checks.push('Budgets collapsed and locked during the session');
+  await page.waitForFunction(()=>document.querySelector('#flow-read').textContent.endsWith('/s'),{timeout:20000});assert.match(await page.$eval('#flow-backlog',e=>e.textContent),/pos\./);assert.equal(await page.$eval('#budget-keys',e=>e.disabled),true);checks.push('Real rates and backlog visible, key budget protected');
+  const firstJob=await page.$eval('#continuous-job',e=>e.textContent.split(' / ')[1]);
+  await page.$eval('#continuous-service',e=>e.value='payments');await page.click('#continuous-filter');
+  await page.waitForFunction(()=>document.querySelector('#continuous-rule').textContent==='v2',{timeout:30000});
+  assert.equal(await page.$eval('#continuous-job',e=>e.textContent.split(' / ')[1]),firstJob);
+  await page.click('[data-stream-preset="aggregate"]');await page.click('#continuous-apply');
+  await page.waitForFunction(()=>document.querySelector('#continuous-version').textContent==='v2'&&document.querySelectorAll('#continuous-output tbody tr').length>0,{timeout:60000});
+  assert.notEqual(await page.$eval('#continuous-job',e=>e.textContent.split(' / ')[1]),firstJob);
+  assert.match(await page.$eval('#continuous-elapsed',e=>e.textContent),/s$/);assert.ok(Number((await page.$eval('#continuous-admitted',e=>e.textContent)).replaceAll(',',''))>0);assert.ok(Number(await page.$eval('#continuous-result-rows',e=>e.textContent))>0);checks.push('Streaming with admitted count, active time and preview size');
+  checks.push('Native streaming: filter in the same job and new SQL version with replay');
+  assert.ok(await page.$('#continuous-highlight .kw'));assert.ok(await page.$('#continuous-where'));await page.click('#continuous-output tbody tr');await page.waitForSelector('#dialog[open]');await page.waitForFunction(()=>/admitted|No recent events|GROUP BY/.test(document.querySelector('#dialog-content').textContent),{timeout:15000});assert.match(await page.$eval('#dialog-title',e=>e.textContent),/Events in this group|Source/);await page.click('#dialog-close');checks.push('Aggregated streaming row opens the events of its group');
+  await page.click('[data-stream-preset="window"]');await page.click('#continuous-apply');await page.waitForFunction(()=>document.querySelector('#continuous-version').textContent==='v3'&&document.querySelector('#continuous-chart svg'),{timeout:90000});assert.ok(await page.$('#continuous-chart rect'));assert.ok((await page.$$eval('#continuous-output td time',t=>t.length))>0);checks.push('10 s window shows bars per window and local times');
+  for(const size of [{width:1366,height:768},{width:1280,height:720}]){await page.setViewport(size);assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight),false);assert.ok(await page.$eval('footer',e=>e.getBoundingClientRect().bottom<=innerHeight));assert.ok(await page.$eval('#continuous-workspace .panel',e=>e.getBoundingClientRect().height>=180));}checks.push('Streaming fits a compact desktop and keeps count, time and output visible');await page.setViewport({width:1512,height:982});await page.screenshot({path:'artifacts/flow-continuous-desktop.png',fullPage:true});
+  await page.setViewport({width:390,height:844});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.screenshot({path:'artifacts/flow-continuous-mobile.png',fullPage:true});checks.push('Responsive streaming with a limited visual output');
+  await page.click('#continuous-stop');await page.waitForFunction(()=>document.querySelector('#continuous-status').textContent.includes('Session stopped'),{timeout:30000});
+  await page.waitForFunction(()=>document.querySelector('#flow-read').textContent==='n/a',{timeout:10000});checks.push('Stopped session does not show an old rate as current');
+  assert.deepEqual(errors,[]);assert.ok(requests.every(url=>url.startsWith(base)||url.startsWith('data:')));checks.push('No JavaScript exceptions or external network dependencies');
+  await writeFile('artifacts/browser-results.json',JSON.stringify({at:new Date().toISOString(),checks,errors,mocked:false},null,2));console.log(checks.join('\n'));
+} finally {await browser.close();}

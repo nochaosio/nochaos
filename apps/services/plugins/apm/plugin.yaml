@@ -1,0 +1,104 @@
+apiVersion: nochaos.io/plugin/v1
+id: apm
+name: APM
+version: 0.1.0
+summary: Services, the service map, traces, errors and failure patterns from your spans.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - traces-store
+        - metrics-store
+        - stream-aggregation
+flag:
+    default: true
+api:
+    - method: GET
+      path: /api/errors
+      access: read
+    - method: GET
+      path: /api/errors/{fp}
+      access: read
+    - method: GET
+      path: /api/failure-patterns
+      access: read
+    - method: GET
+      path: /api/failure-patterns/{id}
+      access: read
+    - method: GET
+      path: /api/red/overview
+      access: read
+    - method: GET
+      path: /api/red/services
+      access: read
+    - method: GET
+      path: /api/red/services/{name}
+      access: read
+    - method: GET
+      path: /api/red/services/{name}/logs
+      access: read
+    - method: GET
+      path: /api/servicegraph
+      access: read
+    - method: GET
+      path: /api/servicegraph/edge
+      access: read
+    - method: GET
+      path: /api/servicemap
+      access: read
+    - method: GET
+      path: /api/traces/operations
+      access: read
+    - method: GET
+      path: /api/traces/search
+      access: read
+    - method: GET
+      path: /api/traces/services
+      access: read
+    - method: GET
+      path: /api/traces/{id}
+      access: read
+    - method: GET
+      path: /api/traces/{id}/logs
+      access: read
+    - method: GET
+      path: /api/traces/{id}/metrics
+      access: read
+ui:
+    nav:
+        - group: apm
+          path: /services
+          label: Services
+        - group: apm
+          path: /service-map
+          label: Service map
+        - group: apm
+          path: /traces
+          label: Traces
+        - group: apm
+          path: /errors
+          label: Errors
+        - group: apm
+          path: /failure-patterns
+          label: Failure patterns
+alertKinds:
+    - apm
+mcpTools:
+    - get_dependencies
+    - get_error
+    - get_failure_pattern
+    - get_overview
+    - get_service
+    - get_service_map
+    - get_trace
+    - list_errors
+    - list_failure_patterns
+    - list_operations
+    - list_services
+    - search_traces
+tools:
+    - victoriatraces
+    - victoriametrics
+    - opentelemetry-collector
+    - flink
+    - jaeger-ui

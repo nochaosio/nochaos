@@ -1,0 +1,344 @@
+{
+  "source": "nochaosio/nochaos@65cc0ff apps/portal/src/lib/{nav,features}.js (node lib/nav-sync.mjs)",
+  "sections": [
+    {
+      "id": "home",
+      "label": "Home",
+      "short": "Home",
+      "items": [
+        {
+          "path": "/",
+          "label": "Overview"
+        }
+      ]
+    },
+    {
+      "id": "respond",
+      "label": "Respond",
+      "short": "Respond",
+      "items": [
+        {
+          "path": "/alerts",
+          "label": "Alerts"
+        },
+        {
+          "path": "/incidents",
+          "label": "Incidents"
+        },
+        {
+          "path": "/anomalies",
+          "label": "Anomalies"
+        }
+      ]
+    },
+    {
+      "id": "apm",
+      "label": "APM",
+      "short": "APM",
+      "items": [
+        {
+          "path": "/services",
+          "label": "Services"
+        },
+        {
+          "path": "/service-map",
+          "label": "Service map"
+        },
+        {
+          "path": "/traces",
+          "label": "Traces"
+        },
+        {
+          "path": "/errors",
+          "label": "Errors"
+        },
+        {
+          "path": "/deployments",
+          "label": "Deployments"
+        },
+        {
+          "path": "/failure-patterns",
+          "label": "Failure patterns"
+        },
+        {
+          "path": "/catalog",
+          "label": "Service catalog"
+        }
+      ]
+    },
+    {
+      "id": "infrastructure",
+      "label": "Infrastructure",
+      "short": "Infra",
+      "items": [
+        {
+          "path": "/infrastructure/hosts",
+          "label": "Hosts"
+        },
+        {
+          "path": "/infrastructure/kubernetes",
+          "label": "Kubernetes"
+        }
+      ]
+    },
+    {
+      "id": "explore",
+      "label": "Explore",
+      "short": "Explore",
+      "items": [
+        {
+          "path": "/logs",
+          "label": "Logs"
+        },
+        {
+          "path": "/log-patterns",
+          "label": "Log patterns"
+        },
+        {
+          "path": "/metrics",
+          "label": "Metrics"
+        },
+        {
+          "path": "/events",
+          "label": "Events"
+        },
+        {
+          "path": "/funnels",
+          "label": "Funnels"
+        },
+        {
+          "path": "/flow",
+          "label": "Telemetry flow"
+        }
+      ]
+    },
+    {
+      "id": "dashboards",
+      "label": "Dashboards",
+      "short": "Dashboards",
+      "items": [
+        {
+          "path": "/dashboards",
+          "label": "Dashboards"
+        },
+        {
+          "path": "/dashboard-templates",
+          "label": "Templates"
+        },
+        {
+          "path": "/notebooks",
+          "label": "Notebooks"
+        }
+      ]
+    },
+    {
+      "id": "reliability",
+      "label": "Reliability",
+      "short": "Reliability",
+      "items": [
+        {
+          "path": "/slos",
+          "label": "SLOs"
+        },
+        {
+          "path": "/probes",
+          "label": "Synthetic probes"
+        },
+        {
+          "path": "/heartbeats",
+          "label": "Heartbeats"
+        },
+        {
+          "path": "/probe-modules",
+          "label": "Probe modules"
+        }
+      ]
+    },
+    {
+      "id": "frontend",
+      "label": "Frontend",
+      "short": "Frontend",
+      "items": [
+        {
+          "path": "/rum",
+          "label": "Web vitals"
+        },
+        {
+          "path": "/sessions",
+          "label": "Session replay"
+        }
+      ]
+    },
+    {
+      "id": "ai",
+      "label": "AI observability",
+      "short": "AI",
+      "items": [
+        {
+          "path": "/llm",
+          "label": "LLM overview"
+        },
+        {
+          "path": "/llm-runs",
+          "label": "Agent runs"
+        },
+        {
+          "path": "/llm-prices",
+          "label": "Prices and budget"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "group": "Organization",
+      "items": [
+        {
+          "path": "/setup",
+          "label": "Get started"
+        },
+        {
+          "path": "/environments",
+          "label": "Environments"
+        },
+        {
+          "path": "/api-keys",
+          "label": "API keys"
+        },
+        {
+          "path": "/notifications",
+          "label": "Notifications"
+        },
+        {
+          "path": "/ai",
+          "label": "AI / MCP"
+        },
+        {
+          "path": "/members",
+          "label": "Members"
+        },
+        {
+          "path": "/audit-log",
+          "label": "Audit log"
+        },
+        {
+          "path": "/config-as-code",
+          "label": "Configuration as code"
+        }
+      ]
+    },
+    {
+      "group": "Data",
+      "items": [
+        {
+          "path": "/privacy",
+          "label": "Data privacy"
+        },
+        {
+          "path": "/schema",
+          "label": "Schema changes"
+        }
+      ]
+    },
+    {
+      "group": "Preferences",
+      "items": [
+        {
+          "path": "/appearance",
+          "label": "Appearance"
+        },
+        {
+          "path": "/security",
+          "label": "Security"
+        }
+      ]
+    }
+  ],
+  "modulePaths": {
+    "apm": [
+      "/services",
+      "/service-map",
+      "/traces",
+      "/errors",
+      "/failure-patterns"
+    ],
+    "deployments": [
+      "/deployments"
+    ],
+    "infrastructure": [
+      "/infrastructure"
+    ],
+    "logs": [
+      "/logs",
+      "/log-patterns"
+    ],
+    "metrics": [
+      "/metrics"
+    ],
+    "events": [
+      "/events"
+    ],
+    "alerts": [
+      "/alerts",
+      "/heartbeats",
+      "/notifications"
+    ],
+    "slo": [
+      "/slos"
+    ],
+    "rum": [
+      "/rum",
+      "/sessions"
+    ],
+    "replay": [],
+    "schema": [
+      "/schema"
+    ],
+    "synthetics": [
+      "/probes",
+      "/probe-modules"
+    ],
+    "llm": [
+      "/llm",
+      "/llm-runs",
+      "/llm-prices"
+    ],
+    "templates": [
+      "/dashboard-templates"
+    ],
+    "analytics": [
+      "/funnels"
+    ],
+    "anomalies": [
+      "/anomalies"
+    ],
+    "incidents": [
+      "/incidents"
+    ],
+    "catalog": [
+      "/catalog"
+    ],
+    "notebooks": [
+      "/notebooks"
+    ],
+    "mcp": [
+      "/ai"
+    ],
+    "flow": [
+      "/flow"
+    ]
+  },
+  "offByDefault": [
+    "mcp",
+    "synthetics",
+    "llm",
+    "flow",
+    "deployments",
+    "templates",
+    "analytics",
+    "anomalies",
+    "incidents",
+    "catalog",
+    "notebooks"
+  ]
+}

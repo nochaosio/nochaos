@@ -1,0 +1,18 @@
+services:
+  proxy:
+    image: nginx:1.31-alpine
+    environment: { OOP_INGEST_HOST: "${OOP_INGEST_HOST}", NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx }
+    volumes: ["./nginx.conf:/etc/nginx/templates/nginx.conf.template:ro"]
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.139.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment: { OOP_KEY: "${OOP_KEY}" }
+    volumes: ["./collector.yaml:/etc/otelcol/config.yaml:ro"]
+    depends_on: [proxy]
+    mem_limit: 256m
+  gen:
+    image: python:3.15-slim
+    entrypoint: ["python", "/gen.py"]
+    environment: { RUN_ID: "${RUN_ID}", SVC: "tw-col-${RUN_ID}" }
+    volumes: ["./gen.py:/gen.py:ro"]
+    profiles: [gen]

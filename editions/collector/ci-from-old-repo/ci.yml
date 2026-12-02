@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, test, versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: internal/tools/go.mod
+          cache-dependency-path: "**/go.sum"
+      - run: make check
+      - name: Generated code is up to date
+        run: make generate && git diff --exit-code
+
+  vuln:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: internal/tools/go.mod
+          cache-dependency-path: "**/go.sum"
+      - run: make vuln
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - run: make image
+      - run: scripts/scan-images.sh
+
+  compose:
+    name: Compose ${{ matrix.profile }}
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [basic, intermediate, professional]
+    steps:
+      - uses: actions/checkout@v7
+      - run: make up PROFILE=${{ matrix.profile }}
+      - run: make smoke PROFILE=${{ matrix.profile }}
+      - name: Logs
+        if: failure()
+        run: docker compose --project-directory deploy/compose logs --no-color --tail 200
+
+  kind:
+    name: Kubernetes ${{ matrix.profile }}
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [basic, intermediate, professional]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: helm/kind-action@v1
+        with:
+          install_only: true
+      - run: make kind-up
+      - run: make kind-test PROFILE=${{ matrix.profile }}
+      - name: State
+        if: failure()
+        run: |
+          kubectl -n nochaos get pods -o wide
+          kubectl -n nochaos get events --sort-by=.lastTimestamp | tail -50
+          kubectl -n nochaos logs deploy/collector --tail 200

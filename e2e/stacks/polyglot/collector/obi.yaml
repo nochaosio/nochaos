@@ -1,0 +1,13 @@
+# OBI (OpenTelemetry eBPF Instrumentation): observes the uninstrumented
+# ebpf-go and ebpf-py processes from the kernel. Service names come from the
+# OTEL_SERVICE_NAME of each observed process.
+discovery:
+  instrument:
+    - open_ports: 9101-9102
+otel_traces_export:
+  endpoint: http://edge:4318
+  protocol: http/protobuf
+otel_metrics_export:
+  endpoint: http://edge:4318
+  protocol: http/protobuf
+  features: [application]

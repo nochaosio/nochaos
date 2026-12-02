@@ -1,0 +1,31 @@
+# Collector features customers rely on: tail sampling (errors + flagged
+# traces), attribute hygiene (delete a header, hash an e-mail), redaction of
+# card numbers, and a persistent retry queue that rides out an outage.
+receivers:
+  otlp:
+    protocols: { http: { endpoint: 0.0.0.0:4318 } }
+processors:
+  tail_sampling:
+    decision_wait: 5s
+    policies:
+      - { name: errors, type: status_code, status_code: { status_codes: [ERROR] } }
+      - { name: flagged, type: string_attribute, string_attribute: { key: sample.keep, values: ["true"] } }
+  attributes/hygiene:
+    actions:
+      - { key: http.request.header.authorization, action: delete }
+      - { key: user.email, action: hash }
+  redaction/cards:
+    allow_all_keys: true
+    blocked_values: ["4[0-9]{12}(?:[0-9]{3})?"]
+    summary: info
+  batch: { timeout: 2s }
+exporters:
+  otlphttp:
+    endpoint: http://proxy:8080          # nginx in front of the ingest endpoint: stopped to simulate an outage
+    headers: { Authorization: "Bearer ${env:OOP_KEY}" }
+    retry_on_failure: { enabled: true, initial_interval: 2s, max_interval: 10s, max_elapsed_time: 600s }
+    sending_queue: { enabled: true, queue_size: 1000 }
+service:
+  pipelines:
+    traces: { receivers: [otlp], processors: [tail_sampling, attributes/hygiene, redaction/cards, batch], exporters: [otlphttp] }
+    logs: { receivers: [otlp], processors: [batch], exporters: [otlphttp] }

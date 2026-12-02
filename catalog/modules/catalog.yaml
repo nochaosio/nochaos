@@ -1,0 +1,38 @@
+id: catalog
+name: Service catalog
+summary: Owner, team, tier, runbook and a 9-check readiness scorecard for every service, merged with the services seen in APM.
+flag_default: false
+menu:
+  - {group: APM, label: Service catalog, path: /catalog}
+portal:
+  - apps/portal/src/pages/Catalog.jsx
+  - apps/portal/src/lib/gaps.js
+backend:
+  - apps/services/plugins/catalog/plugin.yaml
+  - apps/services/internal/api/gap_catalog.go
+binaries:
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: [service_catalog]
+  stores: [victoriametrics]
+tools: [postgresql, victoriametrics]
+depends_on: []
+tests:
+  unit:
+    - apps/services/internal/api/gap_test.go
+    - apps/services/internal/api/gap_integration_test.go
+    - apps/portal/src/lib/gaps.test.js
+  e2e: []
+docs:
+  internal: docs/modules/catalog.md
+  topic: [docs/gaps.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - "Owner and team are not shown on the service page"
+    - "No e2e suite (seen in code)"
+    - "A metrics outage reads as service not seen, with no warning (seen in code)"
+migration_step: 1

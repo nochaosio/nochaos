@@ -1,0 +1,16 @@
+type: apikeyauth
+github_project: nochaosio/nochaos
+
+status:
+  class: extension
+  distributions: [oma]
+  stability:
+    alpha: [extension]
+  codeowners:
+    active: [apolzek]
+
+tests:
+  config:
+    keys:
+      - name: test
+        sha256: "f186d3c529bfd21061b1f15224e6f6f426374198c8f8753f9aadc4caef9afe13"

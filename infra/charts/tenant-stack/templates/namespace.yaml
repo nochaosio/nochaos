@@ -1,0 +1,10 @@
+# The namespace is part of the chart, so deleting the release deletes the
+# namespace and every volume in it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ required "namespace is required" .Values.namespace }}
+  labels:
+    {{- include "ts.labels" . | nindent 4 }}
+    oop.io/role: tenant
+    pod-security.kubernetes.io/enforce: restricted

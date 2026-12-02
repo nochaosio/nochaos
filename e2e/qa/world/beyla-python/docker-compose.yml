@@ -1,0 +1,32 @@
+services:
+  app:
+    image: python:3.15-slim
+    command: ["python", "/app.py"]
+    volumes: ["./app.py:/app.py:ro"]
+  inventory:
+    image: python:3.15-slim
+    command: ["python", "/app.py"]
+    environment: { ROLE: inventory }
+    volumes: ["./app.py:/app.py:ro"]
+  beyla:
+    image: grafana/beyla:3.40.0
+    privileged: true
+    pid: "service:app"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OOP_INGEST}"
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer ${OOP_KEY}"
+      OTEL_SERVICE_NAME: "tw-beyla-${RUN_ID}"
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=production"
+      BEYLA_OPEN_PORT: "8080"
+      BEYLA_OTEL_METRICS_FEATURES: application
+      BEYLA_METRICS_INTERVAL: 5s
+      BEYLA_BPF_BATCH_TIMEOUT: 500ms
+      BEYLA_TRACES_BATCH_TIMEOUT: 500ms
+    depends_on: [app]
+    mem_limit: 512m
+  client:
+    image: curlimages/curl:8.16.0
+    entrypoint: ["sh", "-c"]
+    command: ["for i in $(seq 1 20); do curl -s -o /dev/null -w '%{http_code} ' http://app:8080/work?i=$$i; done; for i in $(seq 1 5); do curl -s -o /dev/null -w '%{http_code} ' http://app:8080/error?i=$$i; done; echo"]
+    profiles: [client]

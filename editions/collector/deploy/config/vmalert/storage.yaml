@@ -1,0 +1,28 @@
+groups:
+  - name: storage
+    rules:
+      - alert: StoreDown
+        expr: up{job=~"victorialogs|victoriatraces"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is down"
+
+      - alert: MetricsDiskAlmostFull
+        expr: vm_free_disk_space_bytes / (vm_free_disk_space_bytes + sum without (type) (vm_data_size_bytes)) < 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: VictoriaMetrics has less than 10% free disk
+          description: Lower the metrics retention or grow the volume.
+
+      - alert: LogsDiskAlmostFull
+        expr: vl_free_disk_space_bytes / (vl_free_disk_space_bytes + sum without (type) (vl_data_size_bytes)) < 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} has less than 10% free disk"
+          description: Lower the retention or grow the volume.

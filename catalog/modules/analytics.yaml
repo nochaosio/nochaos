@@ -1,0 +1,41 @@
+id: analytics
+name: Funnels
+summary: Funnel builder over business events, plus funnel(), percentage(), filter() and COMPARE WITH in the query language.
+flag_default: false
+menu:
+  - {group: Explore, label: Funnels, path: /funnels}
+portal:
+  - apps/portal/src/pages/Funnels.jsx
+  - apps/portal/src/lib/gaps.js
+backend:
+  - apps/services/internal/api/gap_templates.go
+  - apps/services/internal/api/dashboards.go
+  - apps/services/internal/oql
+  - apps/services/plugins/analytics/plugin.yaml
+binaries:
+  - apps/services/cmd/api
+jobs: []
+flink_jobs: []
+storage:
+  postgres_tables: []
+  stores: [clickhouse]
+tools: [clickhouse]
+depends_on: [events]
+tests:
+  unit:
+    - apps/services/internal/api/gap_test.go
+    - apps/services/internal/oql/advanced_test.go
+    - apps/portal/src/lib/gaps.test.js
+  e2e: []
+docs:
+  internal: docs/modules/analytics.md
+  topic: [docs/gaps.md, docs/dashboards.md, docs/modules.md]
+maturity:
+  score: 3
+  assessed: "2026-11-23"
+  left:
+    - "Funnels are saved only in the browser"
+    - "No conversion window (the window is the whole time range)"
+    - "No suite under e2e/suites (seen in code)"
+    - "Code shares gap_templates.go with the templates module (seen in code)"
+migration_step: 1

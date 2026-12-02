@@ -1,0 +1,12 @@
+{
+  "name": "nochaos-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests of every nochaos feature with real data",
+  "scripts": {
+    "test": "./run.sh"
+  },
+  "dependencies": {
+    "puppeteer-core": "^25.16.0"
+  }
+}

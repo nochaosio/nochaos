@@ -1,0 +1,2 @@
+# metrics
+Metrics explorer and Dashboards. Sends a gauge, a cumulative counter, a delta counter, an up-down counter and a histogram with exact values; checks the Prometheus names the platform stores (units and _total/_bucket suffixes), labels from resource and point attributes, rate, increase, histogram_quantile, then the provisioned Grafana dashboards (each one loads, all in the Grafana "nochaos" folder, the RED dashboard has data) and the screens (the native Dashboards list shows every provisioned dashboard by title).

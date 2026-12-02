@@ -1,0 +1,24 @@
+type: privacy
+github_project: nochaosio/nochaos
+
+status:
+  class: processor
+  distributions: [oma]
+  stability:
+    alpha: [traces, metrics, logs]
+  codeowners:
+    active: [apolzek]
+
+tests:
+  config:
+
+telemetry:
+  metrics:
+    processor_privacy_changes:
+      enabled: true
+      stability: alpha
+      description: Number of attribute values masked, hashed or dropped.
+      unit: "{change}"
+      sum:
+        value_type: int
+        monotonic: true

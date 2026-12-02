@@ -1,0 +1,50 @@
+apiVersion: nochaos.io/plugin/v1
+id: llm
+name: AI observability
+version: 0.1.0
+summary: Cost, tokens, latency and agent runs of your LLM calls, with prices and budgets.
+runtime: in-process
+requires:
+    nochaos: '>=0.0.1 <1'
+    capabilities:
+        - traces-store
+api:
+    - method: DELETE
+      path: /api/llm/prices/{model}
+      access: admin
+    - method: GET
+      path: /api/llm/overview
+      access: read
+    - method: GET
+      path: /api/llm/runs
+      access: read
+    - method: GET
+      path: /api/llm/settings
+      access: read
+    - method: GET
+      path: /api/llm/timeline
+      access: read
+    - method: PUT
+      path: /api/llm/prices
+      access: admin
+    - method: PUT
+      path: /api/llm/settings
+      access: admin
+ui:
+    nav:
+        - group: ai
+          path: /llm
+          label: LLM overview
+        - group: ai
+          path: /llm-runs
+          label: Agent runs
+        - group: ai
+          path: /llm-prices
+          label: Prices and budget
+alertKinds:
+    - llm
+mcpTools:
+    - get_llm_overview
+    - list_llm_runs
+tools:
+    - victoriatraces
