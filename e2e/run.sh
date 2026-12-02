@@ -22,7 +22,7 @@ eval "$saved" 2>/dev/null || true
 
 ORDER=(home apm slo infra logs metrics events beats members settings web schema
   onboarding/test-data onboarding/business-events onboarding/sdk onboarding/collector
-  onboarding/linux-hosts onboarding/browser-rum onboarding/kubernetes-cluster onboarding/k8s-operator ui mcp flow dashboards)
+  onboarding/linux-hosts onboarding/browser-rum onboarding/kubernetes-cluster onboarding/k8s-operator ui mcp llm flow dashboards)
 
 entry() { # suite dir -> command
   local d="suites/$1"
