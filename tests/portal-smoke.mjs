@@ -63,10 +63,22 @@ const routes = [
   '/infrastructure/hosts', '/infrastructure/kubernetes', '/logs', '/log-patterns', '/metrics', '/dashboards', '/events', '/schema',
   '/rum', '/sessions', '/sessions?has_errors=true&browser=Chrome', '/setup?method=browser',
   '/setup', '/environments', '/api-keys', '/privacy', '/appearance', '/usage',
+  // Every other page of the menu (lib/nav.js NAV and SETTINGS_NAV).
+  '/incidents', '/anomalies', '/catalog', '/funnels', '/flow', '/dashboard-templates', '/notebooks',
+  '/probes', '/heartbeats', '/probe-modules', '/llm', '/llm-runs', '/llm-prices',
+  '/notifications', '/ai', '/members', '/audit-log', '/config-as-code', '/security',
   ids.error && `/errors/${ids.error}`, ids.deployment && `/deployments/${ids.deployment}`, ids.pattern && `/failure-patterns/${ids.pattern}`,
   ids.logPattern && `/log-patterns/${ids.logPattern}`, ids.slo && `/slos/${ids.slo}`, ids.host && `/infrastructure/hosts/${encodeURIComponent(ids.host)}`,
   ids.alert && `/alerts/${ids.alert}`, ids.session && `/sessions/${ids.session}`,
 ].filter(Boolean);
+// The settings pages are reachable from the menu, not only by search: the
+// left sidebar lists them on a settings page (the top bar layout's groupbar does).
+await page.goto(`${base}/setup`, { waitUntil: 'networkidle2', timeout: 60000 });
+const menuLinks = await page.evaluate(() => [...document.querySelectorAll('#main-menu a, .gb-tabs a')].map((a) => new URL(a.href).pathname));
+for (const p of ['/environments', '/api-keys', '/notifications', '/audit-log', '/security']) {
+  if (!menuLinks.includes(p)) fail(`settings menu: no link to ${p} on /setup`);
+}
+
 console.log(`${routes.length} routes (detail pages found: ${Object.entries(ids).filter(([, v]) => v).map(([k]) => k).join(', ') || 'none'})`);
 
 async function visit(path, label) {

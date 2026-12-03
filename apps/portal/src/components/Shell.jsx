@@ -383,6 +383,22 @@ function SideNav({ workspaces, current, narrow, open, onClose }) {
         {narrow && <button type="button" className="sb-close" onClick={onClose} aria-label="Close the menu"><X size={18} /></button>}
       </div>
       <nav className="sb-nav">
+        {settings && isSettingsPath(pathname) && (
+          // The settings area's own navigation (the groupbar of the top bar
+          // layout): without it the settings pages were reachable only by search.
+          <section className="sb-group sb-settings" aria-label="Settings pages">
+            {SETTINGS_NAV.map(([title, items]) => {
+              const shown = items.filter(([to]) => settings.items.some(([s]) => s === to));
+              if (!shown.length) return null;
+              return (
+                <div key={title}>
+                  {!collapsed && <div className="sb-group-head static"><span className="sb-label">{title}</span></div>}
+                  <ul>{shown.map((it) => item(it, { pin: false }))}</ul>
+                </div>
+              );
+            })}
+          </section>
+        )}
         {!collapsed && (() => {
           const ids = groups.map((w) => w.id);
           const allClosed = ids.every((id) => closed[id]);
