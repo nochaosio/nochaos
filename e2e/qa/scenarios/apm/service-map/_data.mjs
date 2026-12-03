@@ -9,13 +9,14 @@ export async function waitEdge(c, source, target, { calls, errors, range = '15m'
   }, { timeout, every: 5000 });
 }
 
-/** Labels of the nodes drawn in the map SVG (the portal truncates names at 20 characters). */
-export const nodeLabels = (t) => t.page.$$eval('#main svg[aria-label="Service map"] g[data-hit] text:first-of-type', (xs) => xs.map((x) => x.textContent.trim())).catch(() => []);
+/** Labels of the nodes drawn in the map SVG. The name line truncates long names and carries the full
+ *  name in a <title> tooltip, so its textContent is "<shown><full>": the tooltip is read when present. */
+export const nodeLabels = (t) => t.page.$$eval('#main svg[aria-label="Service map"] g[data-hit] text:first-of-type', (xs) => xs.map((x) => (x.querySelector('title') || x).textContent.trim())).catch(() => []);
 /** Node `svc` is on the map (compares with the portal's truncated label). */
 export const hasNode = (labels, svc) => labels.some((l) => l === svc || (l.endsWith('…') && svc.startsWith(l.slice(0, -1))));
 /** Clicks node `svc` in the SVG. */
 export const clickNode = (t, svc) => t.page.evaluate((s) => {
-  const g = [...document.querySelectorAll('#main svg[aria-label="Service map"] g[data-hit]')].find((x) => { const l = x.querySelector('text')?.textContent.trim() || ''; return l === s || (l.endsWith('…') && s.startsWith(l.slice(0, -1))); });
+  const g = [...document.querySelectorAll('#main svg[aria-label="Service map"] g[data-hit]')].find((x) => { const tx = x.querySelector('text'); const l = ((tx && tx.querySelector('title')) || tx)?.textContent.trim() || ''; return l === s || (l.endsWith('…') && s.startsWith(l.slice(0, -1))); });
   if (!g) return false;
   g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true;
 }, svc);

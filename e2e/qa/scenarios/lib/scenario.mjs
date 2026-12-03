@@ -102,10 +102,20 @@ export async function desk(f, path, { theme = 'kanagawa', mobile = false } = {})
     async type(field, value, { enter = false, label } = {}) {
       const handle = await t.field(field);
       if (!handle) return f.ui(label || `type into "${field}"`, false, 'field not found');
-      await handle.click({ clickCount: 3 });
-      await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
-      await page.keyboard.press('Backspace');
-      await handle.type(String(value), { delay: 12 });
+      // Clears the field (Ctrl+A does not select in headless Chromium, so the old text stayed), waits
+      // until it is empty like a person who looks before typing, then types. No retyping: a field that
+      // drops keys is a defect the scenario must see (URL-backed filters did, issue in useParamState).
+      const fill = async (delay) => {
+        await handle.click();
+        for (let i = 0; i < 10; i++) {
+          await handle.evaluate((el) => el.select?.());
+          await page.keyboard.press('Backspace');
+          await sleep(150);
+          if (await handle.evaluate((el) => !el.value).catch(() => true)) break;
+        }
+        await handle.type(String(value), { delay });
+      };
+      await fill(12);
       if (enter) await page.keyboard.press('Enter');
       await sleep(1000); await settle();
       return f.ui(label || `type "${String(value).slice(0, 60)}" into "${field}"`, true);

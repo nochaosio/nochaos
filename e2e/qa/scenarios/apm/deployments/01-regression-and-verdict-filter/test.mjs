@@ -8,12 +8,15 @@ const web = name('web'); const api = name('api');
 await scenario(import.meta.url, {
   title: 'APM > Deployments: a version with more errors becomes a regression',
   objetivo: 'Like Datadog Deployment Tracking: after a bad deploy, the list says "Regression" without the person comparing charts, and the verdict filter finds the problematic deploys.',
-  pre: ['Account `e2e-tests` signed in', 'Key in the `qa-scn` environment', 'Flink deployments job running (verdict 5 min after the first span of the new version, at least 50 samples)'],
+  pre: ['Account `e2e-tests` signed in', 'Key in the `qa-scn` environment', 'Module deployments on for the account (off by default on community: the scenario reports BLOCKED)', 'Flink deployments job running (verdict 5 min after the first span of the new version, at least 50 samples)'],
   passos: ['Send api `GET /api/items`: 120 req on 1.0.0 without errors (9 to 7 min ago) and 80 req on 2.0.0 with 40 errors (6 min ago until now)', 'Wait for the verdict in the API (up to 8 min)', 'Open APM > Deployments and filter by the api', 'Check `1.0.0 → 2.0.0`, the verdict badge and Regressions 1 / 1', 'Click "Regression" and then "Improvement"'],
   entrada: '- `qa-s-<RUN>-api` v1.0.0: 120 x `GET /api/items`, 20 ms, 0 errors\n- v2.0.0: 80 x `GET /api/items`, 20 ms, 40 with HTTP 500 (`UpstreamError: bad gateway`), 50 %',
   esperado: ['API: deployment 2.0.0, previous 1.0.0, verdict `regression`', 'Row: `1.0.0 → 2.0.0`, Regression badge, Regressions `1 / 1`', 'Regression filter: URL `verdict=regression` and the row stays', 'Improvement filter: the row disappears'],
 }, async (f) => {
-  const c = await f.signIn(); const key = await f.key();
+  const c = await f.signIn();
+  // The module is off by default in the community edition (catalog maturity).
+  if (c.me.modules?.deployments === false) { f.block('module deployments off for the account (modules.deployments=false)'); return; }
+  const key = await f.key();
   const nErr = await deploy(f, c, key, web, api);
   f.info('errors sent on 2.0.0', `${nErr} of 80`);
   const w = await waitDeploy(c, api, '2.0.0', { verdict: true });

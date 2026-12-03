@@ -30,7 +30,7 @@ await scenario(import.meta.url, {
   f.check('API: detail summary with 2 error spans (web CLIENT and api SERVER, like the search)', det.json?.summary?.errors === 2 && e.l[0]?.errors === 2, `summary.errors=${det.json?.summary?.errors}, search errors=${e.l[0]?.errors}`);
   f.uxc('trace listed in the search opens right away (issue #66)', first.status === 200, first.status === 200 ? '' : `HTTP ${first.status} on the 1st attempt; opened after ${lag} s`);
   const t = await f.desk(`/traces?range=15m&service=${encodeURIComponent(api)}&errors=true`);
-  await t.see(/\b1 traces\b/, { label: 'Errors only lists the trace with the error' });
+  await t.see(/\b1 trace\b/, { label: 'Errors only lists the trace with the error' });
   await t.clickRow('GET /api/cart');
   t.expectUrl(new RegExp(`/traces/${id}`));
   await t.see('Waterfall', { label: 'detail opens with the waterfall', timeout: 30000 });

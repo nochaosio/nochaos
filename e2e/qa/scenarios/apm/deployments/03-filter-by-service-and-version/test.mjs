@@ -8,12 +8,15 @@ const web = name('web'); const a = name('cat'); const b = name('pay');
 await scenario(import.meta.url, {
   title: 'APM > Deployments: filter by service and by version',
   objetivo: 'With many deploys, find the one of a service or a version by typing; and understand when the filter does not match.',
-  pre: ['Account `e2e-tests` signed in', 'Key in the `qa-scn` environment', 'Flink deployments job running'],
+  pre: ['Account `e2e-tests` signed in', 'Key in the `qa-scn` environment', 'Module deployments on for the account (off by default on community: the scenario reports BLOCKED)', 'Flink deployments job running'],
   passos: ['Send `cat` 1.4.0 -> 1.5.0 and `pay` 3.1.0 -> 3.2.0 (120 req on the old one, 60 on the new one)', 'Open APM > Deployments', 'Filter by the RUN', 'Filter by `3.2.0` and then by the cat name', 'Filter by `zzz-<RUN>`'],
   entrada: '- `qa-s-<RUN>-cat`: 120 x `GET /api/items` on 1.4.0 (9-7 min ago), 60 on 1.5.0 (now)\n- `qa-s-<RUN>-pay`: the same on 3.1.0 -> 3.2.0',
   esperado: ['RUN: 2 rows', '`3.2.0`: only pay (among the RUN deploys)', 'cat name: only `1.4.0 → 1.5.0`', 'no results: empty table with a filter message'],
 }, async (f) => {
-  const c = await f.signIn(); const key = await f.key();
+  const c = await f.signIn();
+  // The module is off by default in the community edition (catalog maturity).
+  if (c.me.modules?.deployments === false) { f.block('module deployments off for the account (modules.deployments=false)'); return; }
+  const key = await f.key();
   for (const [svc, v1, v2] of [[a, '1.4.0', '1.5.0'], [b, '3.1.0', '3.2.0']]) {
     await traffic(f, c, key, { caller: web, callee: svc, version: v1, requests: requests(120, { op: '/api/items', durMs: 20, startAgoMs: 420000, spreadMs: 1000 }) }, `${svc} ${v1}`);
     await traffic(f, c, key, { caller: web, callee: svc, version: v2, requests: requests(60, { op: '/api/items', durMs: 20, startAgoMs: 60000, spreadMs: 800 }) }, `${svc} ${v2}`);

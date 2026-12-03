@@ -43,6 +43,6 @@ await scenario(import.meta.url, {
   const saysFilter = /match|filter/i.test(tx.split('Error groups').slice(-1)[0] || '');
   f.uxc('empty-by-filter explains it is the filter', saysFilter, saysFilter ? '' : 'shows "No errors in this range" even though there are groups in the period');
   if (!saysFilter && /No errors in this range/.test(tx)) f.bug({ sev: 'low', title: 'Errors: a filter with no results says "No errors in this range"', detail: 'With groups in the period, typing a filter that matches nothing shows the same "there are no errors" empty state, instead of "no group matches the filter" (Services says "No service matches the filter"). Cause: Errors.jsx uses a single Empty for rows.length === 0, without telling empty data apart from the filter.' });
-  await t.shot('filtro-vazio', { text: 'No errors' }, 'Filter with no results');
+  await t.shot('filtro-vazio', { text: 'No error group matches' }, 'Filter with no results');
   t.clean();
 });
