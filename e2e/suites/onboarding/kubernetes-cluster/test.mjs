@@ -24,11 +24,12 @@ await new Suite('onboarding/kubernetes-cluster').run(async (s) => {
   const code = await snippet(s, c, 'kubernetes', key);
   const name = `e2e-${CFG.runId}`;
   const { node, cluster } = chartValues(code, name);
-  writeFileSync(join(s.dir, 'node.yaml'), node);
-  writeFileSync(join(s.dir, 'cluster.yaml'), cluster);
   s.check('snippet has the secret command, node.yaml and the cluster.yaml overrides', /kubectl create secret generic nochaos --from-literal=token=/.test(code) && node.includes('mode: daemonset') && cluster.includes('mode: deployment') && cluster.includes('clusterMetrics'), '');
 
   const k = kindCluster(s);
+  // A local install's localhost URL, reached from the pods through a relay.
+  writeFileSync(join(s.dir, 'node.yaml'), k.reach(node));
+  writeFileSync(join(s.dir, 'cluster.yaml'), k.reach(cluster));
   const secret = code.split('\n').find((l) => l.startsWith('kubectl create secret'));
   const sec = trySh('bash', ['-c', secret], { env: k.env });
   s.check('secret created with the page\'s command', sec.ok, sec.out.slice(0, 200));

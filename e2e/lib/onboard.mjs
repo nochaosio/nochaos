@@ -90,9 +90,35 @@ export function kindCluster(s) {
   const env = { ...process.env, KUBECONFIG: kubeconfig };
   return {
     name, kubeconfig, env,
+    reach: (text) => kindReach(s, CFG.get('KIND_NETWORK', 'kind'), text),
     kubectl: (...a) => sh(CFG.kubectlBin, a, { env, timeout: 300000 }),
     tryKubectl: (...a) => trySh(CFG.kubectlBin, a, { env, timeout: 300000 }),
     helm: (...a) => sh(CFG.helm, a, { env, timeout: 600000 }),
     apply: (yaml) => sh(CFG.kubectlBin, ['apply', '-f', '-'], { env, input: yaml, stdio: ['pipe', 'pipe', 'pipe'], timeout: 300000 }),
   };
+}
+
+/**
+ * Makes the local ingestion URLs in text (a values file, an Instrumentation)
+ * reachable from the pods of a kind cluster. A local install publishes its
+ * ports on 127.0.0.1 only, and inside a pod localhost is the pod: a relay
+ * container joins the installation's network and the kind network, and the
+ * URLs are rewritten to its address there. Other URLs are left as they are.
+ */
+export function kindReach(s, network, text) {
+  const ports = [...new Set([...text.matchAll(/\b(?:localhost|127\.0\.0\.1):(\d+)/g)].map((m) => m[1]))];
+  let out = text;
+  for (const port of ports) {
+    const owner = trySh(CFG.docker, ['ps', '--filter', `publish=${port}`, '--format', '{{.Names}}']).out?.trim().split('\n')[0];
+    if (!owner) continue; // nothing local publishes it: not the installation
+    const inner = trySh(CFG.docker, ['inspect', '-f', `{{range $p, $b := .NetworkSettings.Ports}}{{range $b}}{{if eq .HostPort "${port}"}}{{$p}}{{end}}{{end}}{{end}}`, owner]).out?.trim().split('/')[0];
+    const net = trySh(CFG.docker, ['inspect', '-f', '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}\n{{end}}', owner]).out?.trim().split('\n')[0];
+    if (!inner || !net) continue;
+    const relay = container(s, `kind-relay-${port}`, ['--network', net, CFG.get('SOCAT_IMAGE', 'alpine/socat:1.8.0.3'),
+      `TCP-LISTEN:${port},fork,reuseaddr`, `TCP:${owner}:${inner}`]);
+    sh(CFG.docker, ['network', 'connect', network, relay]);
+    const ip = sh(CFG.docker, ['inspect', '-f', `{{(index .NetworkSettings.Networks "${network}").IPAddress}}`, relay]).trim();
+    out = out.replace(new RegExp(`\\b(?:localhost|127\\.0\\.0\\.1):${port}\\b`, 'g'), `${ip}:${port}`);
+  }
+  return out;
 }

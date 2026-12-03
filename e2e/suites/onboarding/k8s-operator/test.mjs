@@ -43,10 +43,11 @@ await new Suite('onboarding/k8s-operator').run(async (s) => {
   const lines = code.split('\n');
   const secretCmd = lines.slice(lines.findIndex((l) => l.startsWith('kubectl create secret')), lines.findIndex((l) => l.startsWith('# 2.'))).join('\n').trim();
   const instr = lines.slice(lines.findIndex((l) => l.startsWith('apiVersion:')), lines.findIndex((l) => l.startsWith('# 3.'))).join('\n').trim();
-  writeFileSync(join(s.dir, 'instrumentation.yaml'), instr);
   s.check('snippet: secret command, Instrumentation and the annotation', secretCmd && instr.includes('kind: Instrumentation') && /inject-java: "nochaos"/.test(code));
 
   const k = kindCluster(s);
+  // A local install's localhost URL, reached from the pods through a relay.
+  writeFileSync(join(s.dir, 'instrumentation.yaml'), k.reach(instr));
   const cm = CFG.get('CERT_MANAGER_VERSION', 'v1.19.1');
   const c1 = trySh(CFG.kubectlBin, ['apply', '-f', `https://github.com/cert-manager/cert-manager/releases/download/${cm}/cert-manager.yaml`], { env: k.env, timeout: 300000 });
   s.check(`cert-manager ${cm} applied`, c1.ok, c1.out.slice(-200));
