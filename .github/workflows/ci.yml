@@ -66,3 +66,5 @@ jobs:
           persist-credentials: false
       - run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install -q --user pyyaml
       - run: python3 scripts/versions.py check
+      # The module catalog names real paths and its generated pages are fresh.
+      - run: python3 scripts/catalog.py --check
