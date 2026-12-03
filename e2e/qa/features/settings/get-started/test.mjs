@@ -17,9 +17,11 @@ await new Feature(import.meta.url, SPEC).run(async (f) => {
     const page = await open(f, `/setup?method=${m}`);
     await page.waitForSelector('.codeblock pre, pre', { timeout: 20000 }).catch(() => {});
     const code = await page.evaluate(() => [...document.querySelectorAll('pre')].map((p) => p.innerText).join('\n'));
-    // telemetrygen takes host:port (--otlp-endpoint ingest.nochaos.io:443), the others take the URL.
-    const host = new URL(c.ingest).host;
-    const hasEp = code.includes(c.ingest) || code.includes(`${host}:443`);
+    // telemetrygen takes host:port (--otlp-endpoint ingest.nochaos.io:443, or
+    // localhost:14318 on a local install), the others take the URL.
+    const u = new URL(c.ingest);
+    const hostPort = `${u.hostname}:${u.port || (u.protocol === 'https:' ? 443 : 80)}`;
+    const hasEp = code.includes(c.ingest) || code.includes(hostPort);
     f.check(`method ${m}: snippet with "${needle}" and the endpoint`, code.includes(needle) && hasEp, `${code.length} chars; endpoint ${hasEp ? 'ok' : 'missing'}`);
     if (m === 'sdk' || m === 'collector') await f.crop(page, `setup-${m}`, { text: '1. Choose how to send data' }, `Method ${m} with the snippet`);
   }

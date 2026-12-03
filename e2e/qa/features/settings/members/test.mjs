@@ -21,8 +21,9 @@ await new Feature(import.meta.url, SPEC).run(async (f) => {
     for (const i of ((await c.get('/api/members/invitations')).json || []).filter((x) => x.email?.includes(CFG.runId))) await c.del(`/api/members/invitations/${i.id}`);
     f.info('invitation', `${m?.kind} account with ${m?.max_members} seats accepts the invitation (HTTP ${inv.status}); invitation revoked right after. The invitation email does not leave the cluster (B7).`);
   } else f.check('invitation on a personal account rejected with a reason', inv.status >= 400 && inv.status < 500 && !!inv.json?.error, `HTTP ${inv.status} ${inv.json?.error || ''}`);
-  // A personal account with more than 1 seat (Pro: 8) gets the full members screen.
-  const seats = (m?.max_members || 1) > 1;
+  // More than 1 seat (Pro: 8), or no limit (0, the community edition), gets
+  // the full members screen; a single seat gets the explanation.
+  const seats = m?.max_members === 0 || (m?.max_members || 1) > 1;
   const r = await f.screen('/members', { label: 'Members', expect: [seats ? c.me.user.username : /company/i],
     crops: seats ? [{ name: 'members-screen', text: 'Invite a colleague', caption: 'Invite a colleague' }, { name: 'members-header', selector: '#main header, .page-header', caption: 'Header "People with access to ..."' }] : [{ name: 'members-screen', text: 'Members are part of company accounts', caption: 'Personal account: explanation' }] });
   const t = r.dark?.text || '';

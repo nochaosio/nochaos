@@ -14,7 +14,14 @@ const SPEC = {
   esperado: ['Deployment api 2.0.0 with previous_version 1.0.0', 'Detail HTTP 200 with the service', 'Screen shows 2.0.0 and the detail opens'],
 };
 await new Feature(import.meta.url, SPEC).run(async (f) => {
-  const c = await f.signIn(); const key = await f.key();
+  const c = await f.signIn();
+  // The module is off by default in the community edition (catalog maturity).
+  if (c.me.modules?.deployments === false) {
+    f.info('modules.deployments', 'false');
+    f.block('module deployments off for the account (modules.deployments=false)');
+    return;
+  }
+  const key = await f.key();
   await send(f, c, key, { caller: web, callee: api, version: '1.0.0', requests: requests(120, { op: '/api/items', durMs: 20, startAgoMs: 300000, spreadMs: 1000 }) }, 'v1.0.0');
   await send(f, c, key, { caller: web, callee: api, version: '2.0.0', requests: requests(30, { op: '/api/items', durMs: 300, startAgoMs: 40000, spreadMs: 1000 }) }, 'v2.0.0');
   const dp = await until(async () => {
