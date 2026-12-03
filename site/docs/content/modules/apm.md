@@ -66,7 +66,7 @@ flowchart LR
 
 - Services and service detail call `/api/red/*`. `telemetry_red.go` builds MetricsQL with `redq` and runs the queries in parallel against the tenant's VictoriaMetrics. The services table and the overview are cached for 20 s per tenant, range and environment.
 - Traces call `/api/traces/*`. `telemetry_traces.go` talks to the Jaeger query API that VictoriaTraces serves at `/select/jaeger/api`. Search walks time windows backwards under a 10 s budget. A service is required.
-- The service map page calls `/api/servicegraph` and `/api/servicegraph/edge`. `analytics_servicegraph.go` reads `service_graph_edges_minute`. With no stream rows in the range it reads the VictoriaTraces dependencies and overlays RED numbers (`source: "traces"`). `/api/servicemap` (`telemetry_servicemap.go`) is the older endpoint built only on that fallback source.
+- The service map page calls `/api/servicegraph` and `/api/servicegraph/edge`. `analytics_servicegraph.go` reads `service_graph_edges_minute`. With no stream rows in the range it reads the VictoriaTraces dependencies and overlays RED numbers (`source: "traces"`). `/api/servicemap` (`telemetry_servicemap.go`, the MCP tool `get_service_map`) reads the same edges through `graphRows`, so agents and the page see the same map.
 - Errors and failure patterns read PostgreSQL only (`telemetry_errors.go`, `analytics_failurepatterns.go`).
 - Trace to logs, trace to metrics and service logs are in `telemetry_correlate.go`.
 
