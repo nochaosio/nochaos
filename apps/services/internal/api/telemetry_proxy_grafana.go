@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -45,7 +46,24 @@ func grafanaTargets(r *http.Request) (uids []string, unknown bool) {
 		}
 		return ""
 	}
-	if at(0) != "api" {
+	switch at(0) {
+	case "apis":
+		// Grafana's Kubernetes-style APIs. Only the query and datasource
+		// groups read a store; the others (dashboards, folders...) do not.
+		group := at(1)
+		if !strings.HasPrefix(group, "query.grafana.app") && !strings.Contains(group, "datasource.grafana.app") {
+			return nil, false
+		}
+		if i := slices.Index(seg, "datasources"); i >= 0 && i+1 < len(seg) && seg[i+1] != "" {
+			uids = append(uids, seg[i+1])
+		}
+		if r.Body != nil && r.Method != http.MethodGet {
+			q, unk := grafanaQueryUIDs(r)
+			uids, unknown = append(uids, q...), unk
+		}
+		return uids, unknown || len(uids) == 0
+	case "api":
+	default:
 		return nil, false
 	}
 	switch at(1) {
@@ -64,45 +82,88 @@ func grafanaTargets(r *http.Request) (uids []string, unknown bool) {
 			return nil, true // /api/datasources/<id>/resources, /health
 		}
 		return nil, false
+	case "prometheus", "ruler", "alertmanager":
+		// Alerting proxies a datasource's rules and alerts by its uid;
+		// "grafana" is Grafana's own alerting database.
+		if at(2) == "" || at(2) == "grafana" {
+			return nil, false
+		}
+		return []string{at(2)}, false
+	case "v1":
+		// Alert rule previews (/api/v1/eval, /api/v1/rule/test) run queries.
+		if at(2) == "eval" || at(2) == "rule" {
+			return nil, true
+		}
+		return nil, false
 	case "ds", "tsdb":
 		if at(2) != "query" || r.Body == nil {
 			return nil, false
 		}
-		raw, err := io.ReadAll(io.LimitReader(r.Body, grafanaQueryBody+1))
-		r.Body = io.NopCloser(bytes.NewReader(raw))
-		if err != nil || len(raw) > grafanaQueryBody {
-			return nil, true
-		}
-		var body struct {
-			Queries []struct {
-				Datasource   json.RawMessage `json:"datasource"`
-				DatasourceID *int            `json:"datasourceId"`
-			} `json:"queries"`
-		}
-		if json.Unmarshal(raw, &body) != nil {
-			return nil, true
-		}
-		for _, q := range body.Queries {
-			var ref struct {
-				UID string `json:"uid"`
-			}
-			var name string
-			switch {
-			case len(q.Datasource) == 0:
-				if q.DatasourceID != nil {
-					unknown = true
-				}
-			case json.Unmarshal(q.Datasource, &ref) == nil && ref.UID != "":
-				uids = append(uids, ref.UID)
-			case json.Unmarshal(q.Datasource, &name) == nil && name != "":
-				uids = append(uids, name) // the legacy form names the datasource
-			default:
-				unknown = true
-			}
-		}
-		return uids, unknown
+		return grafanaQueryUIDs(r)
 	}
 	return nil, false
+}
+
+// grafanaQueryUIDs reads the datasources of a query body ({"queries": [...]})
+// and puts the body back. Keys are matched exactly: Go's encoding/json would
+// also take "Datasource" or "QUERIES", which Grafana may read differently, so
+// such a key makes the request unknown instead of trusted.
+func grafanaQueryUIDs(r *http.Request) (uids []string, unknown bool) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, grafanaQueryBody+1))
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	if err != nil || len(raw) > grafanaQueryBody {
+		return nil, true
+	}
+	var top map[string]json.RawMessage
+	if json.Unmarshal(raw, &top) != nil || inexactKey(top, "queries") {
+		return nil, true
+	}
+	var queries []map[string]json.RawMessage
+	if q, ok := top["queries"]; ok && json.Unmarshal(q, &queries) != nil {
+		return nil, true
+	}
+	for _, q := range queries {
+		if inexactKey(q, "datasource", "datasourceid") {
+			return nil, true
+		}
+		ds, hasDS := q["datasource"]
+		if !hasDS || string(ds) == "null" {
+			// By numeric id, or Grafana's default datasource: not nameable here.
+			unknown = true
+			continue
+		}
+		var ref map[string]json.RawMessage
+		var name string
+		switch {
+		case json.Unmarshal(ds, &ref) == nil:
+			var uid string
+			if inexactKey(ref, "uid") || json.Unmarshal(ref["uid"], &uid) != nil || uid == "" {
+				unknown = true
+				continue
+			}
+			uids = append(uids, uid)
+		case json.Unmarshal(ds, &name) == nil && name != "":
+			uids = append(uids, name) // the legacy form names the datasource
+		default:
+			unknown = true
+		}
+	}
+	return uids, unknown
+}
+
+// inexactKey reports whether m has a key equal to one of names in another
+// case ("Datasource" for "datasource"; names are lower case). The exact
+// "datasourceId" spelling is allowed for "datasourceid".
+func inexactKey(m map[string]json.RawMessage, names ...string) bool {
+	for k := range m {
+		l := strings.ToLower(k)
+		for _, n := range names {
+			if l == n && k != n && !(n == "datasourceid" && k == "datasourceId") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // grafanaDenied is the message when the session may not make this Grafana

@@ -397,7 +397,7 @@ func Send(ctx context.Context, kind Kind, webhook string, e Event) error {
 	req.Header.Set("User-Agent", "nochaos-notify/1")
 	resp, err := client.Do(req)
 	if err != nil {
-		return &SendError{Msg: "send: " + err.Error()}
+		return &SendError{Msg: "send: " + sendErrorText(err)}
 	}
 	defer resp.Body.Close()
 	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
@@ -416,4 +416,15 @@ func Send(ctx context.Context, kind Kind, webhook string, e Event) error {
 		se.Permanent = true
 	}
 	return se
+}
+
+// sendErrorText is a network error without the URL it was sent to: a
+// webhook URL is the secret itself (Slack, Discord, PagerDuty), and the error
+// is stored in last_error, which every member of the account can read.
+func sendErrorText(err error) string {
+	var ue *url.Error
+	if errors.As(err, &ue) && ue.Err != nil {
+		return ue.Err.Error()
+	}
+	return err.Error()
 }

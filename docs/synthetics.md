@@ -41,8 +41,14 @@ Module options, per prober (JSON field names, as the API takes them):
 
 The target depends on the prober: an http(s) URL, `host:port`, a host, or the
 name to resolve. Regular expressions are RE2 and checked on save. Secrets
-(basic auth password, bearer token, proxy credentials) are never returned by
-the API: responses carry `********`, and sending it back keeps the stored value.
+(basic auth password, bearer token, proxy credentials, and the value of a
+header whose name looks like a credential: `Authorization`, `Cookie`, or one
+with `key`, `token`, `secret`, `auth`, `password`, `session` or `signature` in
+it) are never returned by the API: responses carry `********`, and sending it
+back keeps the stored value. A module that sends one of them to the target
+only goes to targets an admin chose: a member cannot create or edit a probe,
+or run a test, with such a module (403), since the target is free and the
+secret would follow it.
 
 ## Running
 

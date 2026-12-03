@@ -182,3 +182,28 @@ func TestSendOutcomes(t *testing.T) {
 		t.Fatal("a redirect is not followed", err)
 	}
 }
+
+// A failed send must not store the webhook URL: it is the secret, and
+// last_error is readable by every member.
+func TestSendErrorHidesTheURL(t *testing.T) {
+	secret := "https://hooks.slack.com/services/T000/B000/s3cr3tt0ken"
+	old := Client
+	Client = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("dial tcp: connection refused")
+	})}
+	defer func() { Client = old }()
+	err := Send(context.Background(), Slack, secret, Event{Transition: "test", RuleName: "x"})
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	if strings.Contains(err.Error(), "s3cr3tt0ken") || strings.Contains(err.Error(), "hooks.slack.com") {
+		t.Fatalf("error leaks the URL: %q", err)
+	}
+	if !strings.Contains(err.Error(), "connection refused") {
+		t.Fatalf("error lost its cause: %q", err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
