@@ -1,6 +1,10 @@
 <clickhouse>
   <logger><level>warning</level><console>1</console></logger>
-  <max_server_memory_usage>629145600</max_server_memory_usage>
+  <!-- The limit is checked against the allocator's resident memory, which grows
+   past the queries' own usage under load and does not always shrink back: at
+   600 MiB a server under steady ingest refused every query, select 1 included,
+   after a few hours, until restarted. -->
+  <max_server_memory_usage>1073741824</max_server_memory_usage>
   <mark_cache_size>67108864</mark_cache_size>
   <uncompressed_cache_size>0</uncompressed_cache_size>
   <query_log remove="1"/>

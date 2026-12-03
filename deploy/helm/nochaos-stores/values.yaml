@@ -62,11 +62,14 @@ events:
   image: {repository: clickhouse/clickhouse-server, tag: 26.3.50.11-alpine}
   retentionDays: 7
   # max_server_memory_usage of ClickHouse; keep it below the memory limit.
-  maxServerMemory: 629145600
+  # ClickHouse checks it against the allocator's resident memory, which runs
+  # well above the queries' own usage: at 600 MiB a busy server refused every
+  # query after a few hours. 1 GiB, with room under the limit for the binary.
+  maxServerMemory: 1073741824
   persistence: {enabled: true, size: 5Gi, storageClass: ""}
   resources:
     requests: {cpu: 50m, memory: 256Mi}
-    limits: {memory: 1Gi}
+    limits: {memory: 1536Mi}
 
 # Grafana behind the platform's auth proxy (no login form of its own).
 grafana:
