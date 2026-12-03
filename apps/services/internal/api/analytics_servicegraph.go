@@ -589,6 +589,49 @@ func (s *Server) overlayRED(r *http.Request, tenant, window string, rng time.Dur
 	}
 }
 
+// graphSource says where graphRows found the edges.
+type graphSource struct {
+	Source    string // "stream" or "traces"
+	Note      string
+	Truncated bool
+}
+
+// graphRows reads the edges of the range: the stream job's exact graph, or
+// the VictoriaTraces dependencies when the stream has nothing for the
+// account in the range (no stream analytics, D23). The service map page and
+// the MCP tool get_service_map read the same edges through it.
+func (s *Server) graphRows(ctx context.Context, tenant string, env []string, rng time.Duration) ([]graphEdgeRow, graphSource, error) {
+	src := graphSource{Source: "stream"}
+	if s.store != nil { // no database (unit tests): the trace fallback only
+		since := time.Now().Add(-rng)
+		rows, truncated, err := s.graphEdgeRows(ctx, tenant, env, since)
+		if err != nil {
+			return nil, graphSource{}, err
+		}
+		src.Truncated = truncated
+		if len(rows) > 0 {
+			return rows, src, nil
+		}
+		// Nothing from the stream job for this filter: is there anything at all?
+		var exists bool
+		if err := s.store.DB.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM service_graph_edges_minute WHERE tenant_id = $1 AND minute >= $2)`,
+			tenant, since).Scan(&exists); err != nil {
+			return nil, graphSource{}, err
+		}
+		if exists {
+			return rows, src, nil
+		}
+	}
+	src.Source = "traces"
+	rows, err := s.traceDependencies(ctx, tenant, env, rng)
+	if err != nil {
+		s.log.Warn("service graph fallback", "err", err)
+		return nil, graphSource{Source: "traces", Note: "trace dependencies are unavailable right now"}, nil
+	}
+	return rows, src, nil
+}
+
 func (s *Server) serviceGraph(w http.ResponseWriter, r *http.Request, sess Session) {
 	window, rng, err := s.parseRange(r, sess.TenantID)
 	if err != nil {
@@ -604,32 +647,13 @@ func (s *Server) serviceGraph(w http.ResponseWriter, r *http.Request, sess Sessi
 	if !ok {
 		return
 	}
-	since := time.Now().Add(-rng)
-	rows, truncated, err := s.graphEdgeRows(r.Context(), sess.TenantID, env, since)
+	rows, src, err := s.graphRows(r.Context(), sess.TenantID, env, rng)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	resp := GraphResponse{Source: "stream", Range: window}
-	if len(rows) == 0 {
-		// Nothing from the stream job for this filter: is there anything at all?
-		var exists bool
-		if err := s.store.DB.QueryRow(r.Context(),
-			`SELECT EXISTS (SELECT 1 FROM service_graph_edges_minute WHERE tenant_id = $1 AND minute >= $2)`,
-			sess.TenantID, since).Scan(&exists); err != nil {
-			s.internalError(w, err)
-			return
-		}
-		if !exists {
-			resp.Source = "traces"
-			rows, err = s.traceDependencies(r.Context(), sess.TenantID, env, rng)
-			if err != nil {
-				s.log.Warn("service graph fallback", "err", err)
-				rows = nil
-				resp.Note = "trace dependencies are unavailable right now"
-			}
-		}
-	}
+	resp := GraphResponse{Source: src.Source, Range: window, Note: src.Note}
+	truncated := src.Truncated
 	resp.Nodes, resp.Edges, resp.Stats = buildGraph(rows, q, rng.Seconds())
 	resp.Stats.Truncated = resp.Stats.Truncated || truncated
 	// Service nodes show what they answer (RED of their server spans), like

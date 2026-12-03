@@ -101,3 +101,37 @@ func TestServiceGraphFallsBackToTraces(t *testing.T) {
 		t.Fatalf("fallback: %+v", g)
 	}
 }
+
+// /api/servicemap (the MCP tool get_service_map) reads the same edges as the
+// service map page: the stream's exact graph, which keeps spans that arrive
+// late; the VictoriaTraces task only looks back one minute.
+func TestServiceMapReadsTheStreamGraph(t *testing.T) {
+	srv, ts, st, _ := setupIntegration(t)
+	be := fakeBackends(t)
+	defer be.Close()
+	srv.client = be.Client()
+	srv.backendURL = func(component, tenant string) string { return be.URL }
+	ctx := context.Background()
+	c, tenant := signupClient(t, ts.URL)
+	minute := time.Now().Truncate(time.Minute).Add(-4 * time.Minute)
+	h := func(i int, n int64) []int64 { x := make([]int64, 12); x[i] = n; return x }
+	if _, err := st.DB.Exec(ctx, edgeUpsertSQL, tenant, "production", "late-web", "late-api", "rpc", minute, int64(50), int64(8), 1500.0, 1000.0, h(5, 50), h(4, 50)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec(ctx, edgeUpsertSQL, tenant, "staging", "stg-web", "stg-api", "rpc", minute, int64(5), int64(0), 50.0, 25.0, h(5, 5), h(4, 5)); err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Source string    `json:"source"`
+		Edges  []MapEdge `json:"edges"`
+	}
+	if code := c.do("GET", "/api/servicemap?range=1h&env=production", nil, &m); code != 200 {
+		t.Fatalf("servicemap: %d", code)
+	}
+	if m.Source != "stream" || len(m.Edges) != 1 || m.Edges[0].From != "late-web" || m.Edges[0].To != "late-api" || m.Edges[0].Calls != 50 {
+		t.Fatalf("servicemap edges: %+v", m)
+	}
+	if code := c.do("GET", "/api/servicemap?range=1h", nil, &m); code != 200 || len(m.Edges) != 2 {
+		t.Fatalf("servicemap of every environment: %d %+v", code, m)
+	}
+}

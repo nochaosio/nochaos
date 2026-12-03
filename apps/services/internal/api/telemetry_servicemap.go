@@ -7,9 +7,10 @@ import (
 	"time"
 )
 
-// Service map: edges come from the service graph VictoriaTraces computes in
-// the background (-servicegraph.enableTask, docs/decisions.md D23); node health comes
-// from the RED metrics in the tenant's VictoriaMetrics.
+// Service map (the MCP tool get_service_map): the same edges as the service
+// map page (graphRows: the stream job's exact graph, or the VictoriaTraces
+// service graph without stream analytics, docs/decisions.md D23 and D35);
+// node health comes from the RED metrics in the tenant's VictoriaMetrics.
 
 type MapEdge struct {
 	From  string `json:"from"`
@@ -27,10 +28,10 @@ func (s *Server) serviceMap(w http.ResponseWriter, r *http.Request, sess Session
 	if !ok {
 		return
 	}
-	// Edges of the selected environments only (traceDependencies, depsInEnv).
-	rows, err := s.traceDependencies(r.Context(), sess.TenantID, envList, rng)
+	// Edges of the selected environments only.
+	rows, src, err := s.graphRows(r.Context(), sess.TenantID, envList, rng)
 	if err != nil {
-		s.backendError(w, "traces", err)
+		s.internalError(w, err)
 		return
 	}
 	edges := []MapEdge{}
@@ -58,5 +59,9 @@ func (s *Server) serviceMap(w http.ResponseWriter, r *http.Request, sess Session
 			nodes = append(nodes, REDRow{Service: svc})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"range": window, "nodes": nodes, "edges": edges, "note": fmt.Sprintf("edges cover the last %s", window)})
+	note := fmt.Sprintf("edges cover the last %s", window)
+	if src.Note != "" {
+		note = src.Note
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"range": window, "source": src.Source, "nodes": nodes, "edges": edges, "note": note})
 }
