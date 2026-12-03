@@ -39,7 +39,7 @@ func main() {
 	st := &probes.Store{DB: pool}
 	// The platform's own services stay out of reach of every probe, even
 	// with private targets allowed (PROBE_DENY_HOSTS, PROBE_DENY_CIDRS).
-	deny, err := probes.ParseDenyList(env.String("PROBE_DENY_HOSTS", defaultDenyHosts), env.String("PROBE_DENY_CIDRS", ""))
+	deny, err := probes.ParseDenyList(env.String("PROBE_DENY_HOSTS", probes.DefaultDenyHosts), env.String("PROBE_DENY_CIDRS", ""))
 	if err != nil {
 		run.Fatal(log, "PROBE_DENY_CIDRS", err)
 	}
@@ -140,8 +140,3 @@ func moduleFlags(log interface{ Warn(string, ...any) }) *features.Flags {
 	}
 	return features.New(openfeature.NewClient("prober"), env.Duration("FLAGS_CACHE_TTL", 30*time.Second))
 }
-
-// defaultDenyHosts names the services of the Docker Compose installation
-// (the edge and the portal are left out: they are the public entry point);
-// the Helm chart passes its own names in PROBE_DENY_HOSTS.
-const defaultDenyHosts = "postgres,redis,api,authz,tenant-router,alerter,mcp,rum-collector,pipeline,events-gw,flagd,objstore,mailpit,metrics,logs,traces,events,grafana,jaeger,kafka,flink,jobmanager"

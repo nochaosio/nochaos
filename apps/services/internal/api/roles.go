@@ -60,7 +60,7 @@ func requiredRole(method, path string) string {
 	}
 	if method == http.MethodGet || method == http.MethodHead {
 		if strings.HasPrefix(path, "/api/members/invitations") || path == "/api/mcp/audit" ||
-			path == "/api/audit" || path == "/api/audit/export" || path == "/api/plugins" {
+			path == "/api/audit" || path == "/api/audit/export" || path == "/api/plugins" || path == "/api/data-export" {
 			return store.RoleAdmin
 		}
 		if path == "/api/config/keys" { // who holds a key for the account's configuration

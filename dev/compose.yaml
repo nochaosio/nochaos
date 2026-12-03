@@ -318,6 +318,26 @@ services:
     depends_on: [flink-jobmanager, flink-taskmanager]
     restart: on-failure
 
+  # Data export to each organization's own bucket (docs/data-export.md). It
+  # reads the Kafka topics in its own consumer group, so STREAM=1 only.
+  # Private endpoints are allowed here (a local MinIO); the cloud refuses them.
+  data-export:
+    <<: *go
+    profiles: [stream]
+    entrypoint: [/usr/local/bin/data-export]
+    environment:
+      DATABASE_URL: postgres://oop:oop@postgres:5432/oop?sslmode=disable
+      REDIS_ADDR: redis:6379
+      KAFKA_BROKERS: kafka:9092
+      NOTIFY_KEY: ${OOP_DEV_NOTIFY_KEY:-6f6f702d6465762d6e6f746966792d6b65792d6e6f742d612d7365637265742e} # same key as the API
+      DATA_EXPORT_ALLOW_PRIVATE: "true"
+      DATA_EXPORT_FLUSH_INTERVAL: ${OOP_DEV_DATA_EXPORT_FLUSH:-15s}
+      EDITION: ${OOP_DEV_EDITION:-community}
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+      api: {condition: service_started} # the API runs the migrations
+    restart: unless-stopped
+
 volumes:
   postgres: {}
   redis: {}

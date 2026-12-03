@@ -13,6 +13,7 @@ const KEYWORDS = {
   '/ai': 'mcp claude cursor llm assistant agent',
   '/setup': 'onboarding instrument opentelemetry sdk',
   '/privacy': 'lgpd pii masking',
+  '/data-export': 's3 bucket archive backup copy r2 minio data lake',
   '/audit-log': 'audit history who changed security compliance events',
   '/logs': 'victorialogs logsql search',
   '/metrics': 'promql prometheus explore',

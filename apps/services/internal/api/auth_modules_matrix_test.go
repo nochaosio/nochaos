@@ -53,7 +53,8 @@ var routeModules = map[string]features.Module{
 	"GET /api/environments": core, "POST /api/environments": core, "DELETE /api/environments/{name}": core,
 	"GET /api/tokens": core, "POST /api/tokens": core, "DELETE /api/tokens/{id}": core,
 	"GET /api/privacy": core, "PUT /api/privacy": core, "POST /api/privacy/test": core, "POST /api/privacy/erase": core,
-	"GET /api/privacy/erasures": core, "GET /api/usage": core, "GET /api/usage/history": core, "GET /api/usage/stream": core,
+	"GET /api/privacy/erasures": core, "GET /api/data-export": core, "PUT /api/data-export": core, "DELETE /api/data-export": core, "POST /api/data-export/test": core,
+	"GET /api/usage": core, "GET /api/usage/history": core, "GET /api/usage/stream": core,
 	"GET /api/insights": core,
 	// The tenant Grafana serves metrics, logs and dashboards to several modules.
 	"/grafana/": core,

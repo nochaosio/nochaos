@@ -34,6 +34,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/nochaosio/nochaos/apps/services/internal/dataexport"
 	"github.com/nochaosio/nochaos/apps/services/internal/features"
 	"github.com/nochaosio/nochaos/apps/services/internal/metrics"
 	"github.com/nochaosio/nochaos/apps/services/internal/notify"
@@ -116,6 +117,11 @@ type Config struct {
 	// NotifyCipher seals the webhook URLs of notification channels (NOTIFY_KEY).
 	// Nil: channels cannot be created or tested (503).
 	NotifyCipher *notify.Cipher
+	// DataExportCipher seals the secret keys of data export destinations;
+	// DataExportUploader tests a destination before it is saved. Nil
+	// cipher: data export cannot be configured (503).
+	DataExportCipher   *dataexport.Cipher
+	DataExportUploader dataexport.Uploader
 	// Extensions add routes and jobs from outside this module
 	// (pkg/extension): another edition's routes, for one.
 	Extensions []extension.API

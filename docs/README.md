@@ -9,6 +9,7 @@ Start here:
 - [flink-jobs.md](flink-jobs.md): change a stream job
 - [versioning.md](versioning.md): versions and releases
 - [upgrading.md](upgrading.md): upgrade nochaos and the tools underneath
+- [data-export.md](data-export.md): copy your telemetry to your own S3 bucket
 
 Features, one page each: [modules.md](modules.md) and [modules/](modules/).
 Decisions: [adr/](adr/) and [decisions.md](decisions.md).

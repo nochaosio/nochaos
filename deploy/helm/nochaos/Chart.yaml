@@ -2,7 +2,7 @@ apiVersion: v2
 name: nochaos
 description: The whole nochaos community edition in one release (platform, stores and, optionally, stream analytics)
 type: application
-version: 0.1.8
+version: 0.1.9
 appVersion: "0.0.2"
 home: https://github.com/nochaosio/nochaos
 sources:
@@ -21,7 +21,7 @@ dependencies:
     repository: file://../nochaos-stores
     alias: stores
   - name: nochaos-stream
-    version: 0.1.2
+    version: 0.2.0
     repository: file://../nochaos-stream
     alias: stream
     condition: global.stream.enabled

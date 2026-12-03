@@ -1,0 +1,63 @@
+{{- if .Values.dataExport.enabled }}
+{{- $p := include "stream.prefix" . }}
+{{- $ctx := dict "ctx" $ "name" "data-export" }}
+{{- $secret := .Values.platformSecret | default (printf "%s-secrets" $p) }}
+{{- $v := .Values.dataExport }}
+{{- $deny := list }}
+{{- range (list "api" "authz" "tenant-router" "mcp" "rum-collector" "pipeline" "events-gw" "flagd" "garage" "mailpit" "postgres" "redis" "metrics" "logs" "traces" "events" "grafana" "jaeger" "kafka" "flink" "prober" "data-export") }}
+{{- $deny = append $deny (printf "%s-%s" $p .) }}
+{{- end }}
+{{- $deny = concat $deny ($v.denyHosts | default list) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "stream.name" $ctx }}
+  labels: {{- include "stream.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $v.replicas }}
+  selector:
+    matchLabels: {{- include "stream.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "stream.podLabels" $ctx | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8095"
+    spec:
+      {{- include "stream.podSecurity" (dict "uid" 65532) | nindent 6 }}
+      {{- include "stream.scheduling" .Values | nindent 6 }}
+      terminationGracePeriodSeconds: 60 # flushes what is buffered on SIGTERM
+      containers:
+        - name: data-export
+          image: {{ include "stream.image" (dict "ctx" $ "img" (dict "repository" $v.image.repository "tag" ($v.image.tag | default .Chart.AppVersion))) }}
+          imagePullPolicy: {{ $v.pullPolicy }}
+          command: [/usr/local/bin/data-export]
+          env:
+            - {name: EDITION, value: community}
+            - {name: KAFKA_BROKERS, value: "{{ $p }}-kafka:9092"}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: REDIS_ADDR, value: "{{ .Values.redis.host | default (printf "%s-redis" $p) }}:6379"}
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: redis-password}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: postgres-password}}
+            - {name: DATABASE_URL, value: "postgres://{{ .Values.postgres.username }}:$(POSTGRES_PASSWORD)@{{ .Values.postgres.host | default (printf "%s-postgres" $p) }}:5432/{{ .Values.postgres.database }}?sslmode=disable"}
+            - name: NOTIFY_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: notify-key}}
+            {{- if $v.keyFromSecret }}
+            - name: DATA_EXPORT_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: data-export-key}}
+            {{- end }}
+            - {name: DATA_EXPORT_ALLOW_PRIVATE, value: {{ $v.allowPrivate | toString | quote }}}
+            - {name: DATA_EXPORT_DENY_HOSTS, value: {{ join "," $deny | quote }}}
+            - {name: DATA_EXPORT_DENY_CIDRS, value: {{ join "," ($v.denyCIDRs | default list) | quote }}}
+            - {name: DATA_EXPORT_FLUSH_INTERVAL, value: {{ $v.flushInterval | quote }}}
+            - {name: DATA_EXPORT_MAX_OBJECT_MIB, value: {{ $v.maxObjectMiB | quote }}}
+            - {name: DATA_EXPORT_MAX_BUFFER_MIB, value: {{ $v.maxBufferMiB | quote }}}
+          ports: [{name: metrics, containerPort: 8095}]
+          readinessProbe: {httpGet: {path: /healthz, port: metrics}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /healthz, port: metrics}, periodSeconds: 20, failureThreshold: 6}
+          resources: {{- toYaml $v.resources | nindent 12 }}
+          {{- include "stream.containerSecurity" $ | nindent 10 }}
+{{- end }}

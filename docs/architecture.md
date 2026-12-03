@@ -34,6 +34,7 @@ each kind of data is kept. Decisions and their reasons: [adr/](adr/) and
 | `mcp` | Model Context Protocol server for AI assistants |
 | `portal` | The web app (React), served by nginx |
 | Kafka + Flink (optional, `STREAM=1`) | Stream analytics: log patterns, anomalies, service map aggregates, schema changes, live ingest rates |
+| `data-export` (with Kafka) | Copies each organization's logs, metrics, spans and events to its own S3 bucket, in its own consumer group ([data-export.md](data-export.md)) |
 
 ## Where data lives
 
@@ -44,6 +45,7 @@ each kind of data is kept. Decisions and their reasons: [adr/](adr/) and
 | Logs | VictoriaLogs |
 | Events | ClickHouse |
 | Session recordings | Garage (S3); their index in PostgreSQL |
+| A copy for the organization (optional) | Its own S3 bucket, `logs/`, `metrics/`, `spans/`, `events/` ([data-export.md](data-export.md)) |
 | Organization, members, keys, rules, dashboards, stream aggregates | PostgreSQL |
 | Keys cache, live counters, sessions | Redis |
 | Feature flags (`module.<plugin>`) | flagd |
@@ -62,6 +64,7 @@ flowchart LR
   edge --> rum[rum-collector]
   pipeline -->|STREAM=1| kafka[(Kafka)]
   kafka --> flink[Flink jobs] --> pg[(PostgreSQL)]
+  kafka -->|own consumer group| dexp[data-export] --> ubucket[(the organization's bucket)]
   pipeline --> router[tenant-router]
   eventsgw --> router
   router --> stores[(VictoriaMetrics, VictoriaTraces, VictoriaLogs, ClickHouse)]

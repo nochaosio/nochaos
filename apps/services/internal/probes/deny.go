@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+// DefaultDenyHosts names the services of the Docker Compose installation
+// (the edge and the portal are left out: they are the public entry point);
+// the Helm chart passes its own names (PROBE_DENY_HOSTS, DATA_EXPORT_DENY_HOSTS).
+const DefaultDenyHosts = "postgres,redis,api,authz,tenant-router,alerter,mcp,rum-collector,pipeline,events-gw,flagd,objstore,mailpit,metrics,logs,traces,events,grafana,jaeger,kafka,flink,jobmanager,data-export"
+
 // DenyList is a set of addresses no probe may reach: fixed ranges, plus the
 // current addresses of named hosts (the platform's own services). Names are
 // resolved again every Refresh, because container addresses change when a

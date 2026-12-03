@@ -23,7 +23,7 @@ func RevokeCredentials(ctx context.Context, tx pgx.Tx, tenant string) error {
 }
 
 // tenantTablesPurged hold an account's data in the platform's tables.
-var tenantTablesPurged = []string{"rum_sessions", "usage_minute", "usage_day", "insights_day", "insights_services", "error_groups", "error_minutes", "service_graph_edges_minute", "slo_sli_minute", "deployments", "deployment_operations", "failure_patterns", "log_patterns", "log_pattern_minutes", "log_pattern_events", "schema_attributes", "schema_changes", "probe_results", "probes", "probe_modules", "alert_rules", "slos", "privacy_policies", "erasure_requests", "audit_events", "ingest_tokens", "mcp_audit", "mcp_tokens", "config_tokens", "environments", "invitations", "memberships"}
+var tenantTablesPurged = []string{"rum_sessions", "usage_minute", "usage_day", "insights_day", "insights_services", "error_groups", "error_minutes", "service_graph_edges_minute", "slo_sli_minute", "deployments", "deployment_operations", "failure_patterns", "log_patterns", "log_pattern_minutes", "log_pattern_events", "schema_attributes", "schema_changes", "probe_results", "probes", "probe_modules", "alert_rules", "slos", "privacy_policies", "erasure_requests", "data_exports", "audit_events", "ingest_tokens", "mcp_audit", "mcp_tokens", "config_tokens", "environments", "invitations", "memberships"}
 
 // PurgeTenantData deletes a removed account's data from the platform's
 // tables (retryable): every row of its own, its organization name and, when

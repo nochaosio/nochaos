@@ -115,6 +115,31 @@ services:
       flink-taskmanager: {condition: service_started}
     restart: on-failure
 
+  # Data export (docs/data-export.md): copies each organization's logs,
+  # metrics, spans and events to its own S3 bucket, configured in the portal
+  # (Settings, Data export). Its own consumer group: a slow or broken bucket
+  # never slows ingestion, the router or the Flink jobs down. Idle (it only
+  # skips records) until a destination is enabled.
+  data-export:
+    image: ${NOCHAOS_REGISTRY:-ghcr.io/nochaosio/nochaos}/services:${NOCHAOS_VERSION:-0.0.2}
+    entrypoint: [/usr/local/bin/data-export]
+    environment:
+      DATABASE_URL: postgres://nochaos:${NOCHAOS_POSTGRES_PASSWORD:?run ./setup.sh first}@postgres:5432/nochaos?sslmode=disable
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${NOCHAOS_REDIS_PASSWORD:?run ./setup.sh first}
+      KAFKA_BROKERS: kafka:9092
+      NOTIFY_KEY: ${NOCHAOS_NOTIFY_KEY:?run ./setup.sh first}
+      DATA_EXPORT_KEY: ${NOCHAOS_DATA_EXPORT_KEY:-}
+      # A bucket on your own network (MinIO, Ceph...) is allowed here; never
+      # the platform's own services, loopback or cloud metadata.
+      DATA_EXPORT_ALLOW_PRIVATE: ${NOCHAOS_DATA_EXPORT_ALLOW_PRIVATE:-true}
+      EDITION: community
+    mem_limit: ${NOCHAOS_DATA_EXPORT_MEMORY:-768m}
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+      api: {condition: service_started} # the API runs the migrations
+    restart: unless-stopped
+
 volumes:
   kafka: {}
   flink: {}

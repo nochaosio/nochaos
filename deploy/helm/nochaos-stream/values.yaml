@@ -42,3 +42,29 @@ flink:
     taskmanager:
       requests: {cpu: 200m, memory: 2Gi}
       limits: {memory: 2304Mi}
+
+# Data export (docs/data-export.md): copies each organization's logs,
+# metrics, spans and events to its own S3 bucket, set in the portal. Its own
+# Kafka consumer group: a slow or broken bucket never slows ingestion, the
+# router or the Flink jobs down. Idle until a destination is enabled.
+dataExport:
+  enabled: true
+  image: {repository: ghcr.io/nochaosio/nochaos/services, tag: ""}
+  pullPolicy: IfNotPresent
+  # Replicas share the topics' partitions (3 by default): more than that idle.
+  replicas: 1
+  # Buckets on private addresses (an in-cluster MinIO, Ceph...). The
+  # platform's own services, loopback and cloud metadata are always refused.
+  allowPrivate: true
+  # More hosts and CIDRs to refuse besides the platform's own services.
+  denyHosts: []
+  denyCIDRs: []
+  # Seals destination secrets: a key "data-export-key" in the platform
+  # Secret. Empty: derived from its "notify-key" (the API does the same).
+  keyFromSecret: false
+  flushInterval: 60s
+  maxObjectMiB: 64
+  maxBufferMiB: 256
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 768Mi}

@@ -38,7 +38,7 @@ export const MODULE_PATHS = {
  * is either in MODULE_PATHS (and wrapped in Gate) or here; features.test.js
  * fails on a route that is neither.
  */
-export const CORE_PATHS = ['/', '/dashboards', '/dashboards/:id', '/setup', '/environments', '/api-keys', '/privacy', '/members', '/audit-log', '/config-as-code', '/appearance', '/security', ...extCorePaths()];
+export const CORE_PATHS = ['/', '/dashboards', '/dashboards/:id', '/setup', '/environments', '/api-keys', '/privacy', '/data-export', '/members', '/audit-log', '/config-as-code', '/appearance', '/security', ...extCorePaths()];
 
 /** Modules that open a new way into the data: off unless a flag turns them on (like the API). */
 export const OFF_BY_DEFAULT = new Set(['mcp', 'synthetics', 'llm', 'flow', 'deployments', 'templates', 'analytics', 'anomalies', 'incidents', 'catalog', 'notebooks']);

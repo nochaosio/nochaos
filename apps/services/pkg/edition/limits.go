@@ -82,6 +82,11 @@ type Quota struct {
 
 	RUM RUM
 
+	// DataExport lets the organization copy its telemetry to its own bucket
+	// (docs/data-export.md). Always on in the community edition; a plan
+	// decides in the cloud.
+	DataExport bool
+
 	// Pool is the storage some signals share (cloud). Zero: no pool.
 	Pool Pool
 }
@@ -153,6 +158,7 @@ func (n NoLimits) Quota(context.Context, Account) (Quota, error) {
 		HourlySeries: n.Guards.HourlySeries,
 		DailySeries:  n.Guards.DailySeries,
 		RUM:          RUM{Replay: n.Guards.Replay, MaxSessionBytes: n.Guards.MaxSessionBytes, MaxSessionHours: n.Guards.MaxSessionHours},
+		DataExport:   true,
 	}
 	if d := n.Guards.RetentionDays; d > 0 {
 		q.RetentionDays = map[Signal]int{Metrics: d, Traces: d, Logs: d, Events: d, Sessions: d}

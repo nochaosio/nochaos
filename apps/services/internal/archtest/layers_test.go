@@ -28,7 +28,7 @@ var layers = map[string]int{
 	// 2: data access (PostgreSQL, Redis mirror).
 	"db": 2, "store": 2, "state": 2, "objstore": 2, "rumstore": 2, "notify": 2,
 	// 3: domain logic shared by services.
-	"alerts": 3, "probes": 3, "llm": 3,
+	"alerts": 3, "probes": 3, "llm": 3, "dataexport": 3,
 	// 4: services, one per binary under cmd/.
 	"api": 4, "authz": 4, "router": 4, "collector": 4, "mcp": 4,
 	// test-only package

@@ -120,6 +120,7 @@ func limitsView(q edition.Quota) map[string]any {
 		"retention_days":   ret,
 		"hourly_series":    q.HourlySeries,
 		"rum":              map[string]any{"replay": q.RUM.Replay, "max_session_bytes": q.RUM.MaxSessionBytes, "max_session_hours": q.RUM.MaxSessionHours},
+		"data_export":      q.DataExport,
 	}
 }
 

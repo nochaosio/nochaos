@@ -29,4 +29,8 @@ func (s *Server) accountRoutes(rt routes) {
 	rt.authed("POST /api/privacy/test", s.privacyTest)
 	rt.authed("POST /api/privacy/erase", s.privacyErase)
 	rt.authed("GET /api/privacy/erasures", s.privacyErasures)
+	rt.authed("GET /api/data-export", s.dataExportGet)
+	rt.authed("PUT /api/data-export", s.dataExportPut)
+	rt.authed("DELETE /api/data-export", s.dataExportDelete)
+	rt.authed("POST /api/data-export/test", s.dataExportTest)
 }

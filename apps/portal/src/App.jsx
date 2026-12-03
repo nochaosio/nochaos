@@ -52,6 +52,7 @@ const Errors = lazyPage(() => import('./pages/Errors.jsx'));
 const ErrorDetail = lazyPage(() => import('./pages/Errors.jsx').then((m) => ({ default: m.ErrorDetail })));
 const ServiceMap = lazyPage(() => import('./pages/ServiceMap.jsx'));
 const Privacy = lazyPage(() => import('./pages/Privacy.jsx'));
+const DataExport = lazyPage(() => import('./pages/DataExport.jsx'));
 const Setup = lazyPage(() => import('./pages/Setup.jsx'));
 const Deployments = lazyPage(() => import('./pages/Deployments.jsx'));
 const DeploymentDetail = lazyPage(() => import('./pages/Deployments.jsx').then((m) => ({ default: m.DeploymentDetail })));
@@ -110,6 +111,7 @@ const PAGE_CHUNKS = [
   () => import('./pages/Notifications.jsx'),
   () => import('./pages/Overview.jsx'),
   () => import('./pages/Privacy.jsx'),
+  () => import('./pages/DataExport.jsx'),
   () => import('./pages/ProbeDetail.jsx'),
   () => import('./pages/ProbeModules.jsx'),
   () => import('./pages/Probes.jsx'),
@@ -326,6 +328,7 @@ export default function App() {
           <Route path="notebooks" element={<Gate me={me} path="/notebooks"><Notebooks /></Gate>} />
           <Route path="notebooks/:id" element={<Gate me={me} path="/notebooks/:id"><NotebookView /></Gate>} />
           <Route path="privacy" element={<Privacy />} />
+          <Route path="data-export" element={<DataExport />} />
           <Route path="members" element={<Members />} />
           <Route path="audit-log" element={<AuditLog />} />
           <Route path="config-as-code" element={<ConfigAsCode />} />

@@ -58,7 +58,7 @@ export const NAV = mergeNav(BASE_NAV, extNav);
 const BASE_SETTINGS_NAV = [
   ['Organization', [['/setup', 'Get started', 'setup'], ['/environments', 'Environments', 'environments'], ['/api-keys', 'API keys', 'apiKeys'], ['/notifications', 'Notifications', 'notifications'], ['/ai', 'AI / MCP', 'ai'], ['/members', 'Members', 'members'], ['/audit-log', 'Audit log', 'audit'], ['/config-as-code', 'Configuration as code', 'code']]],
   // What changed in the data and what is kept of it.
-  ['Data', [['/privacy', 'Data privacy', 'privacy'], ['/schema', 'Schema changes', 'schema']]],
+  ['Data', [['/privacy', 'Data privacy', 'privacy'], ['/data-export', 'Data export', 'dataExport'], ['/schema', 'Schema changes', 'schema']]],
   ['Preferences', [['/appearance', 'Appearance', 'appearance'], ['/security', 'Security', 'security']]],
 ];
 export const SETTINGS_NAV = mergeNav(BASE_SETTINGS_NAV, extSettingsNav);

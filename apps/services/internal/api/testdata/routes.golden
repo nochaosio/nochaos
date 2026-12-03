@@ -7,6 +7,7 @@ DELETE /api/catalog/{service} | requireSession.func1 | catalogDelete
 DELETE /api/config/keys/{id} | requireSession.func1 | configKeyRevoke
 DELETE /api/dashboards/{id} | requireSession.func1 | dashboardDelete
 DELETE /api/dashboards/{id}/star | requireSession.func1 | dashboardStar
+DELETE /api/data-export | requireSession.func1 | dataExportDelete
 DELETE /api/environments/{name} | requireSession.func1 | deleteEnvironment
 DELETE /api/incidents/{id} | requireSession.func1 | incidentDelete
 DELETE /api/llm/prices/{model} | requireSession.func1 | llmPriceDelete
@@ -42,6 +43,7 @@ GET /api/dashboards | requireSession.func1 | dashboardsList
 GET /api/dashboards/{id} | requireSession.func1 | dashboardGet
 GET /api/dashboards/{id}/versions | requireSession.func1 | dashboardVersions
 GET /api/dashboards/{id}/versions/{version} | requireSession.func1 | dashboardVersionGet
+GET /api/data-export | requireSession.func1 | dataExportGet
 GET /api/deployments | requireSession.func1 | deploymentsList
 GET /api/deployments/{id} | requireSession.func1 | deploymentGet
 GET /api/environments | requireSession.func1 | listEnvironments
@@ -152,6 +154,7 @@ POST /api/dashboard-tools/templates/{id}/install | requireSession.func1 | templa
 POST /api/dashboard-tools/variable-values | requireSession.func1 | variableValues
 POST /api/dashboards | requireSession.func1 | dashboardCreate
 POST /api/dashboards/{id}/versions/{version}/restore | requireSession.func1 | dashboardVersionRestore
+POST /api/data-export/test | requireSession.func1 | dataExportTest
 POST /api/environments | requireSession.func1 | createEnvironment
 POST /api/events | requireSession.func1 | setEvents
 POST /api/events/sql | requireSession.func1 | eventsSQL
@@ -185,6 +188,7 @@ PUT /api/alerts/{id} | requireSession.func1 | alertUpdate
 PUT /api/catalog/{service} | requireSession.func1 | catalogPut
 PUT /api/dashboards/{id} | requireSession.func1 | dashboardUpdate
 PUT /api/dashboards/{id}/star | requireSession.func1 | dashboardStar
+PUT /api/data-export | requireSession.func1 | dataExportPut
 PUT /api/incidents/{id} | requireSession.func1 | incidentUpdate
 PUT /api/llm/prices | requireSession.func1 | llmPricePut
 PUT /api/llm/settings | requireSession.func1 | llmSettingsPut

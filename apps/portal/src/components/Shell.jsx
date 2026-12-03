@@ -22,7 +22,7 @@ import ErrorBoundary from './ErrorBoundary.jsx';
 import {
   Activity, Bell, BellOff, Boxes, Braces, Bug, Building2, ChartLine, Check, Eye, FileText, Gauge, HeartPulse, KeyRound, Layers, Lock,
   Bot, Coins, LayoutDashboard, LayoutGrid, LogOut, Network, Palette, Play, Rocket, ScrollText, Search, Server, Settings, Shapes, ShieldCheck, Ship, Sparkles, Target, Users, Waypoints, Workflow, X, Zap, Flow,
-  Waveform, Siren, Books, Notebook, Templates, Funnel, ListTree, TextAa, ChevronDown, ChevronRight, Pin, PinOff, PanelLeftClose, PanelLeftOpen, Sidebar, RowsTop,
+  Waveform, Siren, Books, Notebook, Templates, Funnel, ListTree, TextAa, ChevronDown, ChevronRight, Pin, PinOff, PanelLeftClose, PanelLeftOpen, Sidebar, RowsTop, Upload,
 } from './icons.jsx';
 import { Wordmark } from './Pixel.jsx';
 import Popover from './Popover.jsx';
@@ -33,7 +33,7 @@ export const ICONS = {
   overview: LayoutDashboard, alerts: Bell, services: Boxes, map: Network, traces: Waypoints, errors: Bug, deployments: Rocket, patterns: Activity,
   slos: Target, hosts: Server, kubernetes: Ship, logs: ScrollText, logPatterns: FileText, metrics: ChartLine, dashboards: LayoutGrid, events: Zap,
   heartbeat: HeartPulse, probes: Target, probeModules: Shapes, llm: Bot, agentRuns: Workflow, llmPrices: Coins, flow: Flow,
-  schema: Braces, vitals: Gauge, sessions: Play, setup: Rocket, environments: Layers, apiKeys: KeyRound, notifications: Bell, ai: Sparkles, members: Users, audit: ListTree, code: Braces, privacy: ShieldCheck, appearance: Palette, security: Lock,
+  schema: Braces, vitals: Gauge, sessions: Play, setup: Rocket, environments: Layers, apiKeys: KeyRound, notifications: Bell, ai: Sparkles, members: Users, audit: ListTree, code: Braces, privacy: ShieldCheck, dataExport: Upload, appearance: Palette, security: Lock,
   settings: Settings,
   anomalies: Waveform, incidents: Siren, catalog: Books, notebooks: Notebook, templates: Templates, funnels: Funnel,
   ...extIcons,

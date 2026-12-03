@@ -66,6 +66,9 @@ services:
       REDIS_PASSWORD: *redis-password
       SMTP_ADDR: mailpit:1025
       NOTIFY_KEY: *notify-key
+      # Seals the secret keys of data export destinations (docs/data-export.md).
+      # Empty: derived from NOTIFY_KEY. data-export must get the same value.
+      DATA_EXPORT_KEY: ${NOCHAOS_DATA_EXPORT_KEY:-}
       PUBLIC_URL: http://localhost:${NOCHAOS_APP_PORT:-18080}
       INGEST_URL: http://localhost:${NOCHAOS_INGEST_PORT:-14318}
       # Fake data (top bar, admins): sent through the real ingestion path.
