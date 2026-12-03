@@ -2,12 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
   probeBody,
   allowedIntervals, blankModule, bucketState, fillBuckets, certDays, certKind, duration, every, filterProbes, guessProber, headersText,
-  labelsText, moduleSummary, parseCodes, parseHeaders, parseLabels, phaseSeries, probeState, stateCounts, strip, uptimeKind, uptimeText,
+  labelsText, moduleSummary, probesAtLimit, parseCodes, parseHeaders, parseLabels, phaseSeries, probeState, stateCounts, strip, uptimeKind, uptimeText,
 } from './probes.js';
 
 const probe = (over = {}) => ({ name: 'api', target: 'https://api.example.com', prober: 'http', enabled: true, last_success: true, labels: {}, environment: '', summary: { recent: [] }, ...over });
 
 describe('probes', () => {
+  it('treats max_probes 0 as no limit', () => {
+    expect(probesAtLimit({ max_probes: 0 }, 0)).toBe(false);
+    expect(probesAtLimit({ max_probes: 0 }, 50)).toBe(false);
+    expect(probesAtLimit({ max_probes: 3 }, 2)).toBe(false);
+    expect(probesAtLimit({ max_probes: 3 }, 3)).toBe(true);
+    expect(probesAtLimit(undefined, 9)).toBe(false);
+  });
+
   it('derives the state of a probe', () => {
     expect(probeState(probe({ enabled: false }))).toBe('paused');
     expect(probeState(probe({ last_success: null }))).toBe('pending');

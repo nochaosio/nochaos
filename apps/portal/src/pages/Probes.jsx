@@ -9,7 +9,7 @@ import { ago, ms } from '../format.js';
 import { useMe } from '../lib/context.jsx';
 import { usePoll } from '../lib/hooks.js';
 import {
-  certDays, certKind, every, filterProbes, PROBER_LABEL, PROBERS, probeState, STATE_KIND, STATE_LABEL, stateCounts, strip, uptimeKind, uptimeText,
+  certDays, certKind, every, filterProbes, PROBER_LABEL, PROBERS, probesAtLimit, probeState, STATE_KIND, STATE_LABEL, stateCounts, strip, uptimeKind, uptimeText,
 } from '../lib/probes.js';
 import { can, readOnlyReason } from '../lib/roles.js';
 
@@ -35,7 +35,7 @@ export default function Probes() {
   const withUptime = all.filter((p) => p.summary?.uptime_24h != null);
   const avgUptime = withUptime.length ? withUptime.reduce((n, p) => n + p.summary.uptime_24h, 0) / withUptime.length : null;
   const expiring = all.filter((p) => { const d = certDays(p.last_cert_expiry); return d != null && d < 21; });
-  const atLimit = limits && all.length >= limits.max_probes;
+  const atLimit = probesAtLimit(limits, all.length);
 
   const act = async (fn) => {
     setErr(null);
@@ -73,7 +73,7 @@ export default function Probes() {
 
       {all.length > 0 && (
         <div className="grid g4" style={{ marginBottom: 16 }}>
-          <Kpi icon={Target} label="Probes" value={all.length} unit={limits ? `of ${limits.max_probes}` : undefined} />
+          <Kpi icon={Target} label="Probes" value={all.length} unit={limits?.max_probes > 0 ? `of ${limits.max_probes}` : undefined} />
           <Kpi icon={counts.down ? CircleAlert : CircleCheck} label="Down now" value={counts.down} unit={counts.degraded ? `+${counts.degraded} flapping` : undefined} />
           <Kpi icon={Clock} label="Average uptime, 24 h" value={uptimeText(avgUptime)} />
           <Kpi icon={Lock} label="Certificates expiring" value={expiring.length} unit="within 21 days" />

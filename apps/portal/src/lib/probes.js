@@ -32,6 +32,11 @@ export function allowedIntervals(minInterval = 60) {
   return INTERVALS.filter(([v]) => v >= minInterval);
 }
 
+/** Whether the account has used all its probes. max_probes 0 means no limit (community). */
+export function probesAtLimit(limits, used) {
+  return !!limits && limits.max_probes > 0 && used >= limits.max_probes;
+}
+
 /** Interval as text: "30 s", "5 min", "1 h". */
 export function every(s) {
   const known = INTERVALS.find(([v]) => v === s);
