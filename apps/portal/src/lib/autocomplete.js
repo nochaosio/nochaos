@@ -127,6 +127,15 @@ export function applyPick(text, pos, ctx, item, lang) {
 export const growTo = (scrollHeight, min = 34, max = 200) => Math.min(max, Math.max(min, scrollHeight));
 
 /**
+ * What Enter does while the suggestion list is open. In a query language
+ * (LogsQL, PromQL) it picks the highlighted suggestion, like an editor. In a
+ * free-text search box it runs the search as typed, unless the person moved
+ * through the list with the arrows: typing a whole term and pressing Enter
+ * must search for it, not swap it for the first suggestion.
+ */
+export const enterPicks = (lang, moved) => lang !== 'text' || !!moved;
+
+/**
  * Free-text search (Events): the word under the cursor is what gets
  * completed. Words are split on spaces; quotes are left alone.
  */

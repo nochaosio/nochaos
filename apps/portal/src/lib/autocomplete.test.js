@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPick, growTo, logsContext, promContext, rank } from './autocomplete.js';
+import { applyPick, enterPicks, growTo, logsContext, promContext, rank } from './autocomplete.js';
 
 const at = (s) => [s.replace('|', ''), s.indexOf('|')];
 
@@ -74,5 +74,17 @@ describe('event search suggestions', () => {
     expect(terms).toContain('team:payments');
     expect(terms).not.toContain('82.4');
     expect(rank(terms, 'pay')).toEqual(['payment.failed', 'Payment', 'team:payments']);
+  });
+});
+
+describe('Enter with the suggestion list open', () => {
+  it('picks the suggestion in LogsQL and PromQL, like an editor', () => {
+    expect(enterPicks('logs', false)).toBe(true);
+    expect(enterPicks('prom', false)).toBe(true);
+  });
+
+  it('runs a free-text search as typed unless an arrow moved through the list', () => {
+    expect(enterPicks('text', false)).toBe(false);
+    expect(enterPicks('text', true)).toBe(true);
   });
 });
