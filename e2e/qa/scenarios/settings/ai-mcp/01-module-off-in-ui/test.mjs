@@ -7,7 +7,7 @@ await scenario(import.meta.url, {
   pre: ['Account `e2e-tests` with `modules.mcp=false`'],
   passos: ['Read `modules.mcp` from `/api/me`', 'Open the Settings menu (Get started) and look for "AI / MCP"', 'Open `/ai` directly', 'Check where it ended up and what the page explains'],
   entrada: '- None',
-  esperado: ['If on: "AI / MCP" page with "New MCP key"', 'If off: BLOCKED; record whether /ai explains and offers to request access, or redirects silently'],
+  esperado: ['If on: "AI / MCP" page with "Connect your AI assistant", the "Create key" button and the "MCP keys" list', 'If off: BLOCKED; record whether /ai explains and offers to request access, or redirects silently'],
 }, async (f) => {
   const c = await f.signIn();
   const on = !!c.me.modules?.mcp;
@@ -18,7 +18,7 @@ await scenario(import.meta.url, {
   await t.open('/ai');
   const at = t.url().pathname;
   if (on) {
-    await t.see(['AI / MCP', 'New MCP key']);
+    await t.see(['AI / MCP', 'Connect your AI assistant', 'Create key', 'MCP keys'], { label: 'module on: AI / MCP page with the key form and the key list' });
     t.clean();
     return;
   }

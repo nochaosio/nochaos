@@ -24,7 +24,10 @@ await scenario(import.meta.url, {
   await t.click('Create environment', { within: '#main' });
   await t.see(/already exists/i, { label: 'repeated name: error explained on the page' });
   await t.shot('repetido', { text: 'Environments' , container: '#main' }, 'Repeated name explained');
-  f.check('no environment created', ((await c.get('/api/environments')).json || []).length === before.length);
+  // Other runs create/delete their own qa-* environments in the same account: compare only the names this scenario typed.
+  const after = ((await c.get('/api/environments')).json || []).map((e) => e.name);
+  const mine = ['production', 'staging-env', '1abc', 'staging'].map((n) => `${n}: ${after.filter((x) => x === n).length} (was ${before.filter((e) => e.name === n).length})`);
+  f.check('no environment created', ['production', 'staging-env', '1abc', 'staging'].every((n) => after.filter((x) => x === n).length === before.filter((e) => e.name === n).length), mine.join('; '));
   if (!before.some((e) => e.name === 'staging')) {
     await t.click('staging', { within: '#main', exact: true });
     f.ui('`staging` suggestion fills the field', (await val()) === 'staging', await val());

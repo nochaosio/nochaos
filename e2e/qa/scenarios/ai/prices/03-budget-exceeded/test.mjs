@@ -45,10 +45,16 @@ await scenario(import.meta.url, {
   f.check('API: budget 0.5 and month spend >= 0.60 (includes the call)', b?.monthly_usd === 0.5 && b.spent_usd >= 0.6 - 1e-9, JSON.stringify(b));
   await t.open(`/llm?${q}`);
   await t.see('Budget this month');
+  // The month's spend is shared by the whole environment and priced with the catalog at query time: scenarios
+  // running in parallel add calls and set/remove custom prices (01, 02), so it can move between two reads.
+  // Accept the spend the API reported just before or just after reading the card.
+  const spend = async () => usd((await c.get(`/api/llm/overview?${q}`)).json?.budget?.spent_usd);
+  const s1 = await spend();
   const card = await t.page.evaluate(() => [...document.querySelectorAll('#main section')].find((s) => s.innerText.includes('Budget this month'))?.innerText.replace(/\s+/g, ' ') || '');
-  const b2 = (await c.get(`/api/llm/overview?${q}`)).json?.budget;
-  const msg = `Over budget: ${usd(b2.spent_usd)} spent of ${usd(0.5)}.`;
-  f.ui(`card shows "${usd(b2.spent_usd)} of $0.50"`, card.includes(`${usd(b2.spent_usd)} of $0.50`), card.slice(0, 200));
+  const s2 = await spend();
+  const shown = [s1, s2].find((v) => card.includes(`${v} of $0.50`)) || s2;
+  const msg = `Over budget: ${shown} spent of ${usd(0.5)}.`;
+  f.ui(`card shows "${shown} of $0.50" (API month spend: ${s1 === s2 ? s1 : `${s1} then ${s2}`})`, card.includes(`${shown} of $0.50`), card.slice(0, 200));
   f.ui(`card warns "${msg}"`, card.includes(msg), card.slice(0, 200));
   const red = await t.page.evaluate(() => [...document.querySelectorAll('#main .badge')].find((x) => x.innerText.startsWith('Over budget'))?.className || '');
   f.ui('over-budget warning in red (error badge)', /error/.test(red), red);

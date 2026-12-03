@@ -11,9 +11,9 @@ await scenario(import.meta.url, {
   title: 'AI > Prices and budget: override a list price and restore the default',
   objetivo: 'Whoever has a negotiated discount adjusts the price of a catalog model and sees the cost change; on undo, the list price comes back and so does the cost (restore default).',
   pre: ['Account `e2e-tests` signed in (owner), module `llm` on', 'Key in the `qa-scn` environment', 'No custom price for `mistral-small` (model not used in the account)'],
-  passos: ['Send 1 `mistral-small` call (1,000,000 / 100,000 tokens) under `qa-s-<RUN>-negociado`', 'Check the cost at the list price', 'In Prices and budget, search `mistral-small` and click the "Set your own price" pencil', 'Change Input to `1` and Output to `2`, save', 'Check the cost in the overview', 'Go back, click "Remove your price" and confirm', 'Check the cost again'],
+  passos: ['Send 1 `mistral-small` call (1,000,000 / 100,000 tokens) under `qa-s-<RUN>-negociado`', 'Check the cost at the list price', 'In Prices and budget, search `mistral-small` and click the "Set your own price" pencil', 'Change Input to `1` and Output to `2`, save', 'Check the cost in the overview', 'Go back, click "Back to the list price" and confirm', 'Check the cost again'],
   entrada: '- 1 x `mistral-small`: 1,000,000 input, 100,000 output\n- List: $0.10 / $0.30 per million = $0.13\n- Custom: $1 / $2 per million = $1.20',
-  esperado: ['Before: $0.13', 'Pencil opens "Price of mistral-small" with the model filled in', 'After saving: 2 `mistral-small` rows (yours and list), overview $1.20', 'After removing: notice "Your price for mistral-small was removed.", only the list row, overview $0.13'],
+  esperado: ['Before: $0.13', 'Pencil opens "Price of mistral-small" with the model filled in', 'After saving: a single `mistral-small` row marked "yours" ($1.00/$2.00) with the "Back to the list price" button, overview $1.20', 'After removing: notice "Your price for mistral-small was removed.", only the list row, overview $0.13'],
 }, async (f) => {
   const c = await f.signIn(); const key = await f.key();
   const cat0 = await prices(c);
@@ -44,9 +44,11 @@ await scenario(import.meta.url, {
   await t.type('Model or provider', MODEL);
   const rows1 = await t.page.$$eval('#main tbody tr', (trs) => trs.map((r) => r.innerText.replace(/\s+/g, ' ')).filter((x) => x.includes('mistral-small')));
   f.ui('custom price row (yours, $1.00/$2.00)', rows1.some((x) => /yours/.test(x) && x.includes('$1.00') && x.includes('$2.00')), JSON.stringify(rows1));
-  if (!f.uxc('list price stays visible next to the custom one', rows1.length === 2, `${rows1.length} row(s)`)) {
-    f.bug({ sev: 'low', title: 'Prices and budget: overriding a list price makes the list price disappear from the table', detail: 'Catalog.Entries() omits the list entry when there is a custom one for the same model (apps/services/internal/llm/prices.go:94), but the portal expects both: the "undo" icon (Undo2) only shows if the list row exists (apps/portal/src/pages/LlmPrices.jsx, prices.some(x => !x.custom && x.model === p.model)), a condition that is never true. Result: you cannot compare with the list price, and the button to restore the default shows a trash can, as if it would delete.' });
-  }
+  // Your price replaces the list row of the same model (Catalog.Entries, apps/services/internal/llm/prices.go);
+  // the row then offers "Back to the list price" (Undo2) instead of a trash can.
+  f.ui('one mistral-small row: your price replaces the list one', rows1.length === 1, `${rows1.length} row(s)`);
+  const back = await t.page.evaluate((m) => [...document.querySelectorAll('#main tbody tr')].find((r) => r.innerText.includes(m))?.querySelector('button[title="Back to the list price"]') != null, MODEL);
+  f.ui('row offers "Back to the list price"', back);
   await t.shot('sobrescrito', { text: 'Price catalog' }, 'Custom price over the list price');
 
   const ov = (await c.get(`/api/llm/overview?${q}`)).json?.overview;
@@ -58,7 +60,7 @@ await scenario(import.meta.url, {
   await t.open('/llm-prices');
   await t.type('Model or provider', MODEL);
   t.page.once('dialog', (d) => { f.info('confirmation', d.message()); d.accept(); });
-  await t.click('Remove your price', { within: '#main' });
+  await t.click('Back to the list price', { within: '#main' });
   await t.see(`Your price for ${MODEL} was removed.`, { label: 'price removed notice' });
   const rows2 = await t.page.$$eval('#main tbody tr', (trs) => trs.map((r) => r.innerText.replace(/\s+/g, ' ')).filter((x) => x.includes('mistral-small')));
   f.ui('only the list row ($0.10/$0.30) is left', rows2.length === 1 && !/yours/.test(rows2[0]) && rows2[0].includes('$0.10'), JSON.stringify(rows2));

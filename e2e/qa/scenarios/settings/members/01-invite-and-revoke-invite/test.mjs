@@ -7,18 +7,24 @@ const email = `qa-s-${CFG.runId}@example.com`;
 await scenario(import.meta.url, {
   title: 'Settings > Members: invite a colleague and revoke the invitation',
   objetivo: 'The admin invites someone with a role, sees the invitation in "Open invitations" taking a seat and can revoke it before it is accepted.',
-  pre: ['Account `e2e-tests` (Pro, 8 seats), owner signed in'],
-  passos: ['Open Settings > Members and read "N of 8 seats"', 'Type `qa-s-<RUN>@example.com` in E-mail, pick Viewer and click "Send invitation"', 'Check the banner, the row in "Open invitations" and the counter', 'Click Revoke on the invitation row', 'Check that it is gone from the page and the API and the counter went back'],
+  pre: ['Account `e2e-tests` signed in as owner (Pro: 8 seats; community: no limit, no seat count)'],
+  passos: ['Open Settings > Members and read "N of 8 seats" in the header Tip (no count when the install has no limit)', 'Type `qa-s-<RUN>@example.com` in E-mail, pick Viewer and click "Send invitation"', 'Check the banner, the row in "Open invitations" and the counter', 'Click Revoke on the invitation row', 'Check that it is gone from the page and the API and the counter went back'],
   entrada: '- E-mail `qa-s-<RUN>@example.com`, role `viewer`',
-  esperado: ['Banner "Invitation sent to qa-s-<RUN>@example.com"', 'Row with the email, Viewer badge and "expires"', 'Counter +1', 'After Revoke: row disappears, API without the invitation, counter goes back'],
+  esperado: ['Banner "Invitation sent to qa-s-<RUN>@example.com"', 'Row with the email, Viewer badge and "expires"', 'Counter +1 (when there is a seat limit)', 'After Revoke: row disappears, API without the invitation, counter goes back'],
 }, async (f) => {
   const c = await f.signIn();
   f.onCleanup(async () => { for (const i of ((await c.get('/api/members/invitations')).json || []).filter((x) => x.email === email)) await c.del(`/api/members/invitations/${i.id}`); });
   const m = (await c.get('/api/members')).json; const inv0 = (await c.get('/api/members/invitations')).json || [];
   const used = m.members.length + inv0.length;
   const t = await f.desk('/members');
-  const seats = async (n, label) => { const tx = await tipText(t.page, 'About Members'); return f.ui(label, tx.includes(`${n} of ${m.max_members} seats`), tx.replace(/\s+/g, ' ').slice(0, 140)); };
-  await seats(used, `header Tip: "${used} of ${m.max_members} seats"`);
+  // max_members 0 = no limit (community edition): the header shows no seat count by design (Members.jsx).
+  const unlimited = m.max_members === 0;
+  const seats = async (n, label) => {
+    const tx = await tipText(t.page, 'About Members');
+    const ok = unlimited ? !/seats/.test(tx) && tx.includes('Invite colleagues with roles') : tx.includes(`${n} of ${m.max_members} seats`);
+    return f.ui(unlimited ? `${label} (no limit: no seat count)` : label, ok, tx.replace(/\s+/g, ' ').slice(0, 140));
+  };
+  await seats(used, unlimited ? 'header Tip' : `header Tip: "${used} of ${m.max_members} seats"`);
   await t.type('input[type=email]', email);
   await reactSelect(f, t.page, { css: 'form select', has: 'Viewer', value: 'viewer', label: 'Viewer role' });
   await t.click('Send invitation', { within: '#main' });
