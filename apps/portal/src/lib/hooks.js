@@ -10,15 +10,42 @@ export function useParamState(key, initial = '', allowed = null) {
   const [params, setParams] = useSearchParams();
   // Hand-edited or stale links: a value outside `allowed` falls back to the default.
   const raw = params.get(key) ?? initial;
-  const value = allowed && !allowed.includes(raw) ? initial : raw;
+  const fromUrl = allowed && !allowed.includes(raw) ? initial : raw;
+  // The router commits a URL change in a transition, so the URL lags a
+  // render or more behind a set(), and a render can still read an older URL.
+  // A text box bound to the URL value then snaps back and drops the keys
+  // typed in between (seen under load: "s6b10" became "s610"). So the value
+  // lives in local state; the URL follows it, and only a URL change this
+  // hook did not write (back button, a link) replaces it, checked after commit.
+  const [value, setValue] = useState(fromUrl);
+  const written = useRef([]);
+  useEffect(() => {
+    const r = syncParam(written.current, fromUrl);
+    written.current = r.written;
+    if (r.external) setValue(fromUrl);
+  }, [fromUrl]);
   const set = useCallback((v) => {
+    const norm = v == null || v === '' ? initial : String(v);
+    setValue(norm);
+    written.current = [...written.current, norm];
     setParams((p) => {
       const next = new URLSearchParams(p);
-      if (v == null || v === '' || v === initial) next.delete(key); else next.set(key, String(v));
+      if (norm === initial) next.delete(key); else next.set(key, norm);
       return next;
     }, { replace: true });
   }, [key, initial, setParams]);
   return [value, set];
+}
+
+/**
+ * useParamState after the URL committed `fromUrl`, given the values it wrote
+ * and the URL has not shown yet (oldest first): a value it wrote drops that
+ * one and the older ones; any other value is an outside change (external).
+ */
+export function syncParam(written, fromUrl) {
+  const i = written.lastIndexOf(fromUrl);
+  if (i >= 0) return { written: written.slice(i + 1), external: false };
+  return { written: [], external: true };
 }
 
 /**
