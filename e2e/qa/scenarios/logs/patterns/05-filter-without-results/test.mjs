@@ -1,7 +1,7 @@
 // Logs > Log patterns, scenario 05: service filter through the selector and a search with no results.
 import { scenario } from '../../../lib/scenario.mjs';
 import { name, until } from '../../../lib/data.mjs';
-import { sendLogs, waitPatterns } from '../../_data.mjs';
+import { sendLogs, waitPatterns, searchPatterns } from '../../_data.mjs';
 
 const svc = name('lpsvc');
 await scenario(import.meta.url, {
@@ -17,7 +17,7 @@ await scenario(import.meta.url, {
   const w = await waitPatterns(c, svc, { until });
   f.check('API: 3 templates', w.ps.length === 3, `${w.ps.length}`);
   const t = await f.desk('/log-patterns?range=15m');
-  await t.type('Search templates or services', svc);
+  await searchPatterns(f, t, svc);
   await t.see('cache miss', { timeout: 30000 });
   await t.select('select[aria-label="Service"]', svc);
   await t.type('Search templates or services', '');

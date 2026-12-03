@@ -32,3 +32,20 @@ export async function waitPatterns(c, svc, { until }) {
   const ps = r.ps || [];
   return { ps, summary: r.summary, login: ps.find((p) => /logged in/.test(p.template)), pay: ps.find((p) => /payment/.test(p.template)), miss: ps.find((p) => /cache miss/.test(p.template)) };
 }
+
+/**
+ * Larger screens open the portal's own (native) explorer by default; the
+ * Native / Grafana switch of the page bar shows the embedded Grafana instead
+ * (remembered per browser). Clicks "Grafana" and waits for its iframe.
+ */
+export async function showGrafana(t) {
+  await t.click('Grafana', { within: '#main .segmented', exact: true, label: 'switch the explorer to Grafana' });
+  await t.page.waitForSelector('#main iframe', { timeout: 15000 }).catch(() => {});
+}
+
+/** Types the service into the Log patterns search and checks the box kept every key (a dropped key hides the rows). */
+export async function searchPatterns(f, t, svc) {
+  await t.type('Search templates or services', svc);
+  const got = await t.page.$eval('input[placeholder="Search templates or services"]', (e) => e.value).catch(() => '');
+  f.ui('the search box keeps the typed service', got === svc, got === svc ? '' : `box shows "${got}"`);
+}

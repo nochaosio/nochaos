@@ -1,7 +1,7 @@
 // Logs > Log patterns, scenario 02: the All/Error/Warn/Info buttons filter the templates.
 import { scenario } from '../../../lib/scenario.mjs';
 import { name, until } from '../../../lib/data.mjs';
-import { sendLogs, waitPatterns } from '../../_data.mjs';
+import { sendLogs, waitPatterns, searchPatterns } from '../../_data.mjs';
 
 const svc = name('lpsev');
 await scenario(import.meta.url, {
@@ -19,7 +19,7 @@ await scenario(import.meta.url, {
   const e = await c.get(`/api/logs/patterns?range=15m&service=${encodeURIComponent(svc)}&severity=error`);
   f.check('API severity=error: only the payment one', (e.json?.patterns || []).length === 1 && e.json.patterns[0].id === w.pay?.id, `${e.json?.patterns?.length}`);
   const t = await f.desk('/log-patterns?range=15m');
-  await t.type('Search templates or services', svc);
+  await searchPatterns(f, t, svc);
   await t.see('cache miss', { timeout: 30000 });
   await t.click('Error', { within: '#main .segmented', exact: true });
   await t.notSee('logged in', { label: 'Error hides the INFO template' });

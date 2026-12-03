@@ -1,6 +1,6 @@
 // Metrics > Metrics explorer, scenario 01: query a sent gauge by name (phone: the portal's explorer).
 import { scenario } from '../../../lib/scenario.mjs';
-import { sendMetrics, metric, instant } from '../../_data.mjs';
+import { sendMetrics, metric, instant, runQuery } from '../../_data.mjs';
 
 await scenario(import.meta.url, {
   title: 'Metrics > Metrics explorer: query a metric by name',
@@ -16,8 +16,8 @@ await scenario(import.meta.url, {
   const v = Object.fromEntries((await instant(c, `last_over_time(${nm}[5m])`)).map((x) => [x.m.queue, x.v]));
   f.check('API: emails 16, sms 4', v.emails === 16 && v.sms === 4, JSON.stringify(v));
   const t = await f.desk('/metrics?range=15m', { mobile: true });
-  await t.see('Result', { timeout: 30000 });
-  await t.type('textarea[aria-label="Query"]', nm, { enter: true });
+  await t.see('Graph', { timeout: 30000 });
+  await runQuery(t, nm);
   await t.see('2 series', { timeout: 30000, label: 'result shows 2 series' });
   t.expectUrl(new RegExp(`q=${nm}`));
   const svg = await t.page.$$eval('#main .mx canvas, #main .mx svg', (x) => x.length);

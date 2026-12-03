@@ -1,6 +1,6 @@
 // Known metrics for the Metrics scenarios: a gauge with 2 queues, a counter with 2 routes, a gauge in bytes.
 import { CFG, ingest, otlpMetrics, until } from '../../../lib/oop.mjs';
-export { seeFrame, frameSrc, frameText } from '../logs/_data.mjs';
+export { seeFrame, frameSrc, frameText, showGrafana } from '../logs/_data.mjs';
 
 const p = `s_${CFG.runId}`;
 /** Prometheus name of a scenario metric: qa_s_<RUN>_<x>. */
@@ -27,3 +27,23 @@ export async function sendMetrics(f, c, key) {
 
 /** Instant value via PromQL (Grafana proxy): [{ metric, value }]. */
 export async function instant(c, q) { return (await c.promql(q)).map((r) => ({ m: r.metric, v: Number(r.value[1]) })); }
+
+/**
+ * Runs a query in the Metrics explorer box "Query A": types it, closes the
+ * suggestion list (Enter would pick a suggestion instead) and presses Enter.
+ */
+export async function runQuery(t, q, label) {
+  await t.type('textarea[aria-label="Query A"]', q, { label: label || `type "${q.slice(0, 60)}" into Query A` });
+  await t.press('Escape');
+  await t.press('Enter');
+  await new Promise((r) => setTimeout(r, 1000));
+}
+
+/** Suggestions the query box "Query A" offers after typing `prefix` (the autocomplete list). */
+export async function suggestions(t, prefix) {
+  await t.type('textarea[aria-label="Query A"]', prefix, { label: `type "${prefix}" into Query A` });
+  await t.page.waitForSelector('#main [role=listbox] [role=option]', { timeout: 10000 }).catch(() => {});
+  const opts = await t.page.$$eval('#main [role=listbox] [role=option]', (xs) => xs.map((o) => o.innerText.trim()));
+  await t.press('Escape');
+  return opts;
+}

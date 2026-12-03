@@ -1,7 +1,7 @@
 // Logs > Log patterns, scenario 04: sorting (Most bytes, Newest first) and NEW/SURGE markers consistent with the API.
 import { scenario } from '../../../lib/scenario.mjs';
 import { name, until } from '../../../lib/data.mjs';
-import { sendLogs, waitPatterns } from '../../_data.mjs';
+import { sendLogs, waitPatterns, searchPatterns } from '../../_data.mjs';
 
 const svc = name('lpsort');
 await scenario(import.meta.url, {
@@ -19,7 +19,7 @@ await scenario(import.meta.url, {
   const order = async (sort) => ((await c.get(`/api/logs/patterns?range=15m&service=${encodeURIComponent(svc)}&sort=${sort}`)).json?.patterns || []).map((p) => (/logged/.test(p.template) ? 'login' : /payment/.test(p.template) ? 'payment' : 'cache'));
   const screenOrder = () => t.page.$$eval('#main table tbody tr', (xs) => xs.map((x) => (/logged in/.test(x.innerText) ? 'login' : /payment/.test(x.innerText) ? 'payment' : 'cache')));
   const t = await f.desk('/log-patterns?range=15m');
-  await t.type('Search templates or services', svc);
+  await searchPatterns(f, t, svc);
   await t.see('cache miss', { timeout: 30000 });
   for (const [label, id] of [['Most bytes', 'bytes'], ['Newest first', 'new']]) {
     await t.select('select[aria-label="Sort"]', label);

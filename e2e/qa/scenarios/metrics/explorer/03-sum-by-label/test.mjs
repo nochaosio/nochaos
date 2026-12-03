@@ -1,6 +1,6 @@
 // Metrics > Metrics explorer, scenario 03: sum by (label) aggregation over a counter.
 import { scenario } from '../../../lib/scenario.mjs';
-import { sendMetrics, metric, instant } from '../../_data.mjs';
+import { sendMetrics, metric, instant, runQuery } from '../../_data.mjs';
 
 await scenario(import.meta.url, {
   title: 'Metrics > Metrics explorer: sum by label',
@@ -18,12 +18,12 @@ await scenario(import.meta.url, {
   const tot = await instant(c, `sum(last_over_time(${nm}[5m]))`);
   f.check('API: sum 2700', tot[0]?.v === 2700, JSON.stringify(tot));
   const t = await f.desk('/metrics?range=15m', { mobile: true });
-  await t.type('textarea[aria-label="Query"]', `sum by (route) (last_over_time(${nm}[5m]))`, { enter: true });
+  await runQuery(t, `sum by (route) (last_over_time(${nm}[5m]))`);
   await t.see('2 series', { timeout: 30000, label: 'sum by (route): 2 series' });
   await t.shot('soma-por-rota', { selector: '#main .mx', maxHeight: 800 }, 'sum by (route): one series per route');
-  await t.type('textarea[aria-label="Query"]', `sum(last_over_time(${nm}[5m]))`, { enter: true });
+  await runQuery(t, `sum(last_over_time(${nm}[5m]))`);
   await t.see('1 series', { timeout: 30000, label: 'sum: 1 series' });
-  await t.type('textarea[aria-label="Query"]', `sum by (route (${nm}`, { enter: true });
+  await runQuery(t, `sum by (route (${nm}`);
   await new Promise((r) => setTimeout(r, 2500));
   const err = await t.page.$eval('#main .form-error', (e) => e.innerText).catch(() => '');
   f.ui('invalid syntax shows an error', err.trim().length > 0, err.slice(0, 200));

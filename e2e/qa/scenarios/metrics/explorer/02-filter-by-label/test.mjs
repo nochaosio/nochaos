@@ -1,6 +1,6 @@
 // Metrics > Metrics explorer, scenario 02: a label filter leaves one series with the right value.
 import { scenario } from '../../../lib/scenario.mjs';
-import { sendMetrics, metric, instant } from '../../_data.mjs';
+import { sendMetrics, metric, instant, runQuery } from '../../_data.mjs';
 
 await scenario(import.meta.url, {
   title: 'Metrics > Metrics explorer: filter by label',
@@ -17,7 +17,7 @@ await scenario(import.meta.url, {
   f.check('API: queue=sms 1 series = 4', sms.length === 1 && sms[0].v === 4, JSON.stringify(sms));
   const t = await f.desk('/metrics?range=15m', { mobile: true });
   const run = async (q, want, label) => {
-    await t.type('textarea[aria-label="Query"]', q, { enter: true });
+    await runQuery(t, q);
     await t.see(want, { timeout: 30000, label });
   };
   await run(`${nm}{queue="sms"}`, '1 series', 'queue="sms": 1 series');
