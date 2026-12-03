@@ -8,20 +8,20 @@ const mod = name('spa'); const probe = name('com-modulo');
 await scenario(import.meta.url, {
   title: 'Synthetics > Probe modules: use a custom module in a probe',
   objetivo: 'The module created becomes an option in the probe form ("(custom)"); the probe runs with it, the modules page shows how many probes use it and prevents deleting a module in use.',
-  pre: ['Account `e2e-tests` with a session', 'Synthetics module turned on', 'Module `qa-s-<RUN>-spa` created through the API (body must contain `<div id="root">`)'],
+  pre: ['Account `e2e-tests` with a session', 'Synthetics module turned on', 'Module `qa-s-<RUN>-spa` created through the API (body must contain `<title>nochaos</title>`)'],
   passos: ['Open Synthetics > Probes and click "New probe"', 'Choose `qa-s-<RUN>-spa (custom)` in Module', 'Fill in Name and Target, uncheck the alert, create', 'Wait for the 1st check', 'Open the detail (Module card)', 'Open Probe modules and look at the module row'],
-  entrada: `- module: HTTP GET, fail_if_body_not_matches \`<div id="root">\`, description "SPA do portal"\n- probe: \`qa-s-<RUN>-com-modulo\` -> \`${OK_URL}\`, 1 min`,
+  entrada: `- module: HTTP GET, fail_if_body_not_matches \`<title>nochaos</title>\`, description "nochaos site"\n- probe: \`qa-s-<RUN>-com-modulo\` -> \`${OK_URL}\`, 1 min`,
   esperado: ['"(custom)" option in the HTTP group, with the description below it', 'API: probe with module = the custom one; 1st check successful', 'Detail: Module card with the name and the "custom" tag', 'Probe modules: Probes column = 1 (link) and Delete disabled with "Used by probes"'],
 }, async (f) => {
   const c = await f.signIn();
   if ((await c.get('/api/me')).json?.modules?.synthetics !== true) { f.block('synthetics module turned off for the account'); return; }
-  await apiModule(f, c, { name: mod, description: 'SPA do portal', prober: 'http', config: { http: { method: 'GET', fail_if_body_not_matches: ['<div id="root">'] } } });
+  await apiModule(f, c, { name: mod, description: 'nochaos site', prober: 'http', config: { http: { method: 'GET', fail_if_body_not_matches: ['<title>nochaos</title>'] } } });
   const t = await f.desk('/probes');
   await t.click('New probe', { within: '#main' });
   const opt = await t.page.evaluate((n) => { const o = [...document.querySelectorAll('#main form select option')].find((x) => x.value === n); return o ? { text: o.textContent, group: o.parentElement.label } : null; }, mod);
   f.ui('"(custom)" option in the HTTP group', opt?.text === `${mod} (custom)` && opt?.group === 'HTTP', JSON.stringify(opt));
   await t.select('Module', mod);
-  await t.see('SPA do portal', { label: 'module description shows up below the selector' });
+  await t.see('nochaos site', { label: 'module description shows up below the selector' });
   await t.type('e.g. Checkout API', probe, { label: 'type the name' });
   await t.type('https://api.example.com/health', OK_URL, { label: 'type the target' });
   await t.click('Alert me after', { within: '#main form', label: 'uncheck the alert' });
@@ -33,8 +33,8 @@ await scenario(import.meta.url, {
   const p = await waitProbe(c, probe, (x) => x.last_run_at);
   f.check('1st check with the custom module: success', p?.last_success === true, `${p?.last_success} ${p?.last_error || ''}`);
   await t.open(`/probes/${p0?.id}`);
-  await t.see([mod, 'custom', 'SPA do portal'], { label: 'Module card: name, custom tag and description' });
-  await t.shot('cartao-modulo', { text: 'SPA do portal', container: 'section' }, 'Module card in the probe detail');
+  await t.see([mod, 'custom', 'nochaos site'], { label: 'Module card: name, custom tag and description' });
+  await t.shot('cartao-modulo', { text: 'nochaos site', container: 'section' }, 'Module card in the probe detail');
   await t.open('/probe-modules');
   await t.see(mod);
   const cnt = await t.page.evaluate((n) => { const r = [...document.querySelectorAll('#main tbody tr')].find((x) => x.innerText.includes(n)); const td = r?.children[2]; return td ? { text: td.innerText.trim(), link: !!td.querySelector('a') } : null; }, mod);
