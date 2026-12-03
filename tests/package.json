@@ -6,6 +6,6 @@
     "screens": "node screenshots.mjs"
   },
   "dependencies": {
-    "puppeteer-core": "^25.16.0"
+    "puppeteer-core": "^25.19.0"
   }
 }
