@@ -21,7 +21,7 @@ Cost, tokens, latency and errors of an account's LLM and agent calls, read from 
 | Storage | PostgreSQL `llm_prices`, `llm_settings`; usage is read from the spans in the tenant's VictoriaTraces |
 | Open-source tools | VictoriaTraces (LogsQL), PostgreSQL |
 | Needs modules | none in the manifest; it needs the capability `traces-store` |
-| Tests | 4 test files (2 Go unit, 1 Go integration, 1 portal); no e2e suite |
+| Tests | 4 test files (2 Go unit, 1 Go integration, 1 portal); e2e suite `e2e/suites/llm` (exact calls, tokens, cost, loops and runaways) |
 
 ## Write path
 

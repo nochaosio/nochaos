@@ -21,6 +21,7 @@ lint: ## Formatting, vet (incl. integration build tag), scripts
 	@if command -v golangci-lint >/dev/null 2>&1; then $(MAKE) --no-print-directory lint-go; \
 	else echo "lint: golangci-lint skipped (not installed; CI runs it: make lint-go)"; fi
 	@for f in scripts/*.sh tests/*.sh; do bash -n $$f; done
+	@scripts/catalog.py --check
 	@echo lint ok
 
 lint-go: ## golangci-lint on the Go services (apps/services/.golangci.yml, v2.15 as in CI)
