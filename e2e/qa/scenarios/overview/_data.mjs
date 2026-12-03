@@ -31,3 +31,7 @@ export const kpis = (page) => page.$$eval('#main .kpi', (els) => Object.fromEntr
 export const acceptDialogs = (page) => { page.removeAllListeners('dialog'); page.on('dialog', (d) => d.accept().catch(() => {})); };
 /** aria-label of the picker (`Environment: qa-scn`, `Time range: Past 1 hour`). */
 export const picker = (page, what) => page.$eval(`#main button[aria-label^="${what}:"]`, (b) => b.getAttribute('aria-label')).catch(() => '');
+/** Environment of the scenario keys, the one f.key() uses (run.sh exports qa-scn by default). */
+export { QA_ENV as ENV } from '../../features/lib/qa.mjs';
+/** aria-label of the environment checklist in the top bar (`Environments: qa-scn`, `Environments: All environments`). */
+export const envPicker = (page) => page.$eval('header.waybar button[aria-label^="Environments:"]', (b) => b.getAttribute('aria-label')).catch(() => '');

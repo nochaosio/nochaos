@@ -7,10 +7,10 @@ const PAGE = `/app-${RUN}`;
 await scenario(import.meta.url, {
   title: 'Frontend > Sessions: search, filter by error, sort, facet and clear filters',
   objetivo: 'With hundreds of sessions, the user reaches the ones that matter by combining search, "with errors", sorting and facets (browser, OS, device), and goes back to the start with one click; everything in the URL to share.',
-  pre: ['Account `e2e-tests` with a session, `rum` module turned on', 'Browser snippet with the key of the `qa-scn` environment'],
-  passos: ['3 visitors on `/app-<RUN>`: A (Chrome desktop) throws 2 errors, B (Chrome desktop) no error, C (iPhone) throws 1 error', 'Open Sessions (qa-scn, 15 min), search for `<RUN>`', 'Check "With errors"', 'Sort by "Most errors"', 'Click the Device facet "mobile"', 'Click "Clear N filters"'],
+  pre: ['Account signed in as admin, `rum` module turned on', 'Browser snippet with the key of the scenario environment `QA_ENV` (default `qa-scn`)'],
+  passos: ['3 visitors on `/app-<RUN>`: A (Chrome desktop) throws 2 errors, B (Chrome desktop) no error, C (iPhone) throws 1 error', 'Open Sessions (scenario environment, 15 min), search for `<RUN>`', 'Check "With errors"', 'Sort by "Most errors"', 'Click the Device facet "mobile"', 'Click "Clear N filters"'],
   entrada: '- every session has the attribute `run=<RUN>` (the free search matches attribute values)\n- A: 2 x `throw`; B: none; C (iPhone): 1 x `throw`',
-  esperado: ['Search: URL `q=<RUN>`, "3 sessions"', '"With errors": URL `has_errors=true`, 2 rows (A and C)', '"Most errors": URL `sort=errors`, A before C', 'mobile facet: URL `device_type=mobile`, 1 row (C)', 'Clear: URL without filters (range/env stay), the button disappears'],
+  esperado: ['Search: URL `q=<RUN>`, "3 sessions"', '"With errors": URL `has_errors=true`, 2 rows (A and C)', '"Most errors": URL `sort=errors`, A before C', 'mobile facet: URL `device_type=mobile`, "1 session", 1 row (C)', 'Clear: URL without filters (range/env stay), the button disappears'],
 }, async (f) => {
   const c = await f.signIn(); const key = await f.key();
   const page = (u) => { const n = Number(u.searchParams.get('e') || 0); return html('App', `<h1>App</h1><script>${Array.from({ length: n }, (_, i) => `setTimeout(() => { throw new Error('qa-s-${RUN} erro ${i + 1}'); }, ${300 + i * 400});`).join('')}</script>`); };
@@ -39,7 +39,7 @@ await scenario(import.meta.url, {
   await t.shot('filtros', { selector: '#main .grid' }, 'Search, "With errors" and sorting applied');
   await t.click('mobile', { within: '#main .filters' });
   t.expectUrl(/device_type=mobile/);
-  await t.see('1 sessions', { label: 'mobile facet: 1 session' });
+  await t.see(/\b1 session(?!s)/, { label: 'mobile facet: "1 session"' });
   rows = await visible();
   f.ui('mobile facet: only C', rows.length === 1 && rows[0].includes(sid(C)), rows.map((r) => r.slice(0, 40)).join(' | '));
   await t.click('Clear', { within: '#main' });

@@ -8,7 +8,7 @@ const rule = name('troca-tipo'); const slug = `${name('job')}`.toLowerCase();
 await scenario(import.meta.url, {
   title: 'Alerts: switching the rule type in the editor keeps the form valid',
   objetivo: 'Switching between APM, Logs, Metrics and Heartbeat in the editor swaps the fields, resets the condition to the type defaults, and the summary says exactly what is missing (without letting an invalid rule be saved).',
-  pre: ['Account `e2e-tests` signed in'],
+  pre: ['Account signed in as admin'],
   passos: ['Open `/alerts/new` and type the name', 'APM with no service: summary "Pick a service." and "Create alert" disabled', 'Click "Logs": "LogsQL filter" appears; summary "Write a query."', 'Type a filter; then a filter with a pipe', 'Click "Metrics": "PromQL query" appears', 'Click "Heartbeat": "Slug" and "Expected at least every" appear, the threshold goes away; type the slug', 'Go back to "APM" and type `abc` in the threshold'],
   entrada: `- Name \`qa-s-<RUN>-troca-tipo\`\n- Logs: \`"qa-s" AND "timeout"\`, then \`"qa-s" | stats count()\`\n- Heartbeat: slug \`qa-s-<RUN>-job\``,
   esperado: ['APM: "Pick a service.", Create disabled', 'Logs: "Write a query."; with a filter: "Alert when log lines matching ... > 100 over 5 min for 2 min"; with a pipe: "pipes are not allowed"', 'Metrics: PromQL field with the query kept', 'Heartbeat: no Threshold field; "is silent for more than 1 hour"', 'APM again: "Threshold (%)" = 5; `abc` -> "The threshold must be a number."', 'No rule created'],
@@ -21,7 +21,7 @@ await scenario(import.meta.url, {
   f.ui('APM with no service: "Pick a service."', s.includes('Pick a service.'), s.slice(0, 120));
   f.ui('"Create alert" disabled', (await disabled(t.page, 'Create alert')) === true);
   f.ui('"Test against current data" disabled', (await disabled(t.page, 'Test against current data')) === true);
-  await t.click('Logs', { within: '#main .segmented', exact: true });
+  await t.click('Logs', { within: '#main form .segmented', exact: true });
   await t.see('LogsQL filter', { label: '"LogsQL filter" field appears' });
   s = await summary(t.page);
   f.ui('empty Logs: "Write a query."', s.includes('Write a query.'), s.slice(0, 120));
@@ -33,11 +33,11 @@ await scenario(import.meta.url, {
   s = await summary(t.page);
   f.ui('pipe rejected in the summary', /pipes are not allowed/.test(s), s.slice(0, 160));
   f.ui('Create disabled with a pipe', (await disabled(t.page, 'Create alert')) === true);
-  await t.click('Metrics', { within: '#main .segmented', exact: true });
+  await t.click('Metrics', { within: '#main form .segmented', exact: true });
   await t.see('PromQL query', { label: '"PromQL query" field appears' });
   const q = await t.page.$eval('#main textarea', (e) => e.value).catch(() => null);
   f.info('query kept when switching Logs -> Metrics', q);
-  await t.click('Heartbeat', { within: '#main .segmented', exact: true });
+  await t.click('Heartbeat', { within: '#main form .segmented', exact: true });
   await t.see(['Slug', 'Expected at least every'], { label: 'heartbeat fields appear' });
   await t.notSee('Threshold', { label: 'threshold goes away for heartbeat' });
   s = await summary(t.page);
@@ -46,7 +46,7 @@ await scenario(import.meta.url, {
   s = await summary(t.page);
   f.ui('heartbeat summary: silent for more than 1 hour', s.includes(`${slug} is silent for more than 1 hour`), s.slice(0, 160));
   await t.shot('heartbeat', { selector: '#main form' }, 'Editor on the Heartbeat type');
-  await t.click('APM', { within: '#main .segmented', exact: true });
+  await t.click('APM', { within: '#main form .segmented', exact: true });
   await t.see('Threshold (%)', { label: 'APM again: "Threshold (%)"' });
   const th = await t.page.$eval('#main input[inputmode=decimal]', (e) => e.value).catch(() => null);
   f.ui('threshold goes back to the APM default (5 %)', th === '5', th);

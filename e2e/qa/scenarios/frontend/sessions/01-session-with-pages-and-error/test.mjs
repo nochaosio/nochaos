@@ -9,10 +9,10 @@ const PAGES = [`/inicio-${RUN}`, `/carrinho-${RUN}`, `/pagamento-${RUN}`];
 await scenario(import.meta.url, {
   title: 'Frontend > Sessions: session listed with pages, error and identified visitor',
   objetivo: 'Support gets "the cart broke" from a customer: searches by email, finds the session, sees how many pages it went through and the error, and opens the detail with the pages and the error marker (the basic Datadog Session Replay/LogRocket flow).',
-  pre: ['Account `e2e-tests` with a session, `rum` module turned on (Pro: no replay recording)', 'Browser snippet with the key of the `qa-scn` environment'],
-  passos: ['A visitor opens `/inicio-<RUN>`, calls `identify({ id, email })`, goes to `/carrinho-<RUN>` (throws an unhandled error) and to `/pagamento-<RUN>` (full navigation)', 'Open Frontend > Sessions (qa-scn, 15 min) and search for the email', 'Check the row: email, entry `/inicio`, `+2`, badge with 1 error', 'Click the row', 'Check the header (3 pages, 1 errors), the Markers tab (error) and the Pages tab (3 urls)'],
+  pre: ['Account signed in as admin, `rum` module turned on', 'Browser snippet with the key of the scenario environment `QA_ENV` (default `qa-scn`)'],
+  passos: ['A visitor opens `/inicio-<RUN>`, calls `identify({ id, email })`, goes to `/carrinho-<RUN>` (throws an unhandled error) and to `/pagamento-<RUN>` (full navigation)', 'Open Frontend > Sessions (scenario environment, 15 min) and search for the email', 'Check the row: email, entry `/inicio`, `+2`, badge with 1 error, and the last column (play icon when the session has a replay, "signals only" otherwise)', 'Click the row', 'Check the header (3 pages, 1 errors), the Markers tab (error) and the Pages tab (3 urls)'],
   entrada: `- visitor \`cliente-${RUN}\` / \`${EMAIL}\`\n- error: \`throw new Error('${ERR}')\` 300 ms after the load of \`/carrinho\`\n- 3 pages, Chrome desktop`,
-  esperado: ['API: 1 session with page_count 3, error_count 1, user with the email', 'List: 1 session in the search, with email, `+2` and badge 1', 'Detail: URL `/sessions/<id>`, "3 pages", "1 errors", Error marker with the message, Pages tab with the 3 urls'],
+  esperado: ['API: 1 session with page_count 3, error_count 1, user with the email', 'List: title "1 session" with the search, row with email, `+2` and badge 1; last column agrees with the API `replay` flag', 'Detail: URL `/sessions/<id>`, "3 pages", "1 errors", Error marker with the message, Pages tab with the 3 urls'],
 }, async (f) => {
   const c = await f.signIn(); const key = await f.key();
   const pg = (p, extra = '') => html(p, `<nav>${PAGES.map((x) => `<a href="${x}">${x}</a> `).join('')}</nav><h1>${p}</h1>${extra}`);
@@ -40,11 +40,14 @@ await scenario(import.meta.url, {
   const t = await f.desk(`/sessions?range=15m&env=${key.environment}`);
   await t.type('user, url, attribute', EMAIL, { enter: true });
   t.expectUrl(new RegExp(`q=${EMAIL.replace(/[.+]/g, '\\$&')}`), 'the search goes into the URL (q=)');
-  await t.see('1 sessions', { label: 'title "1 sessions" with the search' });
+  await t.see(/\b1 session(?!s)/, { label: 'title "1 session" with the search' });
   const row = await t.page.evaluate(() => { const tr = document.querySelector('#main tbody tr'); return tr ? [...tr.querySelectorAll('td')].map((x) => x.innerText.replace(/\s+/g, ' ').trim()) : null; });
   // Columns: Visitor, When, Duration, Pages, Client, LCP, Signals, (replay)
   f.ui('row: email, entry /inicio with +2, error badge', row && row[0].includes(EMAIL) && row[3].startsWith(PAGES[0]) && row[3].includes('+2') && row[6].includes(String(s?.error_count ?? 1)), JSON.stringify(row));
-  f.ui('row says "signals only" (Pro without recording)', row && row[7] === 'signals only', row?.[7]);
+  // The last column shows a play icon when the session has a replay (and the replay module is on), "signals only" otherwise.
+  const replay = !!s?.replay && c.me?.modules?.replay !== false;
+  const lastIcon = await t.page.evaluate(() => !!document.querySelector('#main tbody tr td:last-child svg'));
+  f.ui(`last column: ${replay ? 'play icon (session with replay)' : '"signals only"'}`, row && (replay ? lastIcon && row[7] === '' : row[7] === 'signals only'), `${row?.[7] || (lastIcon ? 'icon' : '')} / API replay ${s?.replay}`);
   await t.shot('lista', { selector: '#main table' }, 'Session found by email');
   await t.clickRow(EMAIL, { selector: '#main tbody tr' });
   t.expectUrl(new RegExp(`/sessions/${s?.session_id}`));
