@@ -39,10 +39,10 @@ func (s *Server) probeError(w http.ResponseWriter, err error) {
 	}
 }
 
-// errCredentialedModule: a member points a target at a module that sends a
+// msgModuleTargetsAdminOnly: a member points a target at a module that sends a
 // stored secret (bearer token, basic auth password, API key header). The
 // target is free, so a member could send an admin's secret to their own host.
-const errCredentialedModule = "module %q sends stored credentials: only an admin can choose the targets it is sent to"
+const msgModuleTargetsAdminOnly = "module %q sends stored credentials: only an admin can choose the targets it is sent to"
 
 // credentialsDenied answers 403 and returns true when a non-admin session
 // would send module m's stored credentials to a target of their choosing.
@@ -50,7 +50,7 @@ func credentialsDenied(w http.ResponseWriter, sess Session, m probes.Module) boo
 	if !m.HasCredentials() || store.RoleAtLeast(sess.Role, store.RoleAdmin) {
 		return false
 	}
-	writeError(w, http.StatusForbidden, fmt.Sprintf(errCredentialedModule, m.Name))
+	writeError(w, http.StatusForbidden, fmt.Sprintf(msgModuleTargetsAdminOnly, m.Name))
 	return true
 }
 

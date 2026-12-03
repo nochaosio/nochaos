@@ -784,7 +784,7 @@ var probeKind = &configKind{
 					cur, _ = d.Cur.Spec.(*probeSpec)
 				}
 				if cur == nil || cur.Target != p.Target || cur.Module != p.Module {
-					return userErr(errCredentialedModule, sp.Module)
+					return userErr(msgModuleTargetsAdminOnly, sp.Module)
 				}
 			}
 		}

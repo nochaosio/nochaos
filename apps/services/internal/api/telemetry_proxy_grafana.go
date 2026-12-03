@@ -158,7 +158,7 @@ func inexactKey(m map[string]json.RawMessage, names ...string) bool {
 	for k := range m {
 		l := strings.ToLower(k)
 		for _, n := range names {
-			if l == n && k != n && !(n == "datasourceid" && k == "datasourceId") {
+			if l == n && k != n && (n != "datasourceid" || k != "datasourceId") {
 				return true
 			}
 		}
