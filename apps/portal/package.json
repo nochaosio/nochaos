@@ -14,7 +14,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",
-    "rrweb": "^2.2.0",
+    "rrweb": "^2.2.2",
     "uplot": "^1.6.32"
   },
   "devDependencies": {
