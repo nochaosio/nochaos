@@ -31,6 +31,16 @@ func TestGrafanaTargets(t *testing.T) {
 		{"expression only", "POST", "/grafana/api/ds/query", `{"queries":[{"datasource":{"uid":"__expr__"}}]}`, []string{"__expr__"}, false},
 		{"not JSON", "POST", "/grafana/api/ds/query", `queries=`, nil, true},
 		{"too large", "POST", "/grafana/api/ds/query", `{"queries":[],"pad":"` + strings.Repeat("a", grafanaQueryBody) + `"}`, nil, true},
+		{"case-folded duplicate key", "POST", "/grafana/api/ds/query", `{"queries":[{"datasource":{"uid":"logs"},"Datasource":{"uid":"metrics"}}]}`, nil, true},
+		{"case-folded uid", "POST", "/grafana/api/ds/query", `{"queries":[{"datasource":{"UID":"metrics","uid":"logs"}}]}`, nil, true},
+		{"case-folded queries", "POST", "/grafana/api/ds/query", `{"Queries":[{"datasource":{"uid":"metrics"}}]}`, nil, true},
+		{"default datasource", "POST", "/grafana/api/ds/query", `{"queries":[{"refId":"A","expr":"up"}]}`, nil, true},
+		{"k8s query api", "POST", "/grafana/apis/query.grafana.app/v0alpha1/namespaces/default/query", `{"queries":[{"datasource":{"uid":"logs"}}]}`, []string{"logs"}, false},
+		{"k8s datasource api", "GET", "/grafana/apis/loki.datasource.grafana.app/v0alpha1/namespaces/default/datasources/logs/resource/labels", "", []string{"logs"}, false},
+		{"k8s dashboards api", "GET", "/grafana/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/x", "", nil, false},
+		{"alert rule preview", "POST", "/grafana/api/v1/eval", `{"data":[{"datasourceUid":"logs"}]}`, nil, true},
+		{"datasource ruler", "GET", "/grafana/api/prometheus/metrics/api/v1/rules", "", []string{"metrics"}, false},
+		{"grafana ruler", "GET", "/grafana/api/prometheus/grafana/api/v1/rules", "", nil, false},
 		{"old query endpoint", "POST", "/grafana/api/tsdb/query", `{"queries":[{"datasource":{"uid":"traces"}}]}`, []string{"traces"}, false},
 	}
 	for _, c := range cases {

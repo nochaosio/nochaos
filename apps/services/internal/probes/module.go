@@ -512,6 +512,16 @@ func (m Module) Redacted() Module {
 		if h.BearerToken != "" {
 			h.BearerToken = Secret
 		}
+		if len(h.Headers) > 0 {
+			hs := make(map[string]string, len(h.Headers))
+			for k, v := range h.Headers {
+				if SensitiveHeader(k) && v != "" {
+					v = Secret
+				}
+				hs[k] = v
+			}
+			h.Headers = hs
+		}
 		h.ProxyURL = redactURL(h.ProxyURL)
 		c.HTTP = &h
 	}
@@ -551,6 +561,13 @@ func (m *Module) KeepSecrets(prev Module) {
 		if h.BearerToken == Secret {
 			h.BearerToken = p.BearerToken
 		}
+		for k, v := range h.Headers {
+			if v == Secret {
+				if pv, ok := p.Headers[k]; ok {
+					h.Headers[k] = pv
+				}
+			}
+		}
 		if strings.Contains(h.ProxyURL, Secret) {
 			h.ProxyURL = p.ProxyURL
 		}
@@ -558,4 +575,41 @@ func (m *Module) KeepSecrets(prev Module) {
 	if m.Config.TCP != nil && prev.Config.TCP != nil && strings.Contains(m.Config.TCP.ProxyURL, Secret) {
 		m.Config.TCP.ProxyURL = prev.Config.TCP.ProxyURL
 	}
+}
+
+// SensitiveHeader reports whether a request header usually carries a secret
+// (Authorization, Cookie, X-API-Key, X-Auth-Token...): its value is hidden in
+// API responses like the bearer token and the basic auth password.
+func SensitiveHeader(name string) bool {
+	n := strings.ToLower(name)
+	switch n {
+	case "authorization", "proxy-authorization", "cookie":
+		return true
+	}
+	for _, w := range []string{"key", "token", "secret", "auth", "password", "session", "signature"} {
+		if strings.Contains(n, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// HasCredentials reports whether checks with the module send a stored
+// secret to the target: a bearer token, a basic auth password or a
+// sensitive header. Such a module only goes to targets an admin chose
+// (api/probes.go), or a member could send the secret to their own host.
+func (m Module) HasCredentials() bool {
+	h := m.Config.HTTP
+	if h == nil {
+		return false
+	}
+	if h.BearerToken != "" || (h.BasicAuth != nil && h.BasicAuth.Password != "") {
+		return true
+	}
+	for k, v := range h.Headers {
+		if v != "" && SensitiveHeader(k) {
+			return true
+		}
+	}
+	return false
 }

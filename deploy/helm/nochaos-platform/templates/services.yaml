@@ -23,6 +23,9 @@
 {{- if $rum }}
 {{- $api = printf "%s\n%s" $api (include "platform.env.s3" .) }}
 {{- end }}
+{{- if and .Values.ingress.enabled (not .Values.admin.email) (not .Values.admin.allowDefaultAdmin) }}
+{{- fail "ingress.enabled publishes the portal, and without admin.email the first run creates admin / admin: whoever signs in first would choose its password and own the installation. Set admin.email, admin.username and admin.password (or admin.existingSecret), or admin.allowDefaultAdmin=true if you sign in before the ingress is reachable." }}
+{{- end }}
 {{- if .Values.admin.email }}
 {{- $api = printf "%s\n- {name: ADMIN_EMAIL, value: %s}\n- {name: ADMIN_USERNAME, value: %s}\n- {name: ADMIN_ORGANIZATION, value: %s}" $api (.Values.admin.email | quote) (required "admin.username is required with admin.email" .Values.admin.username | quote) (.Values.admin.organization | quote) }}
 {{- $api = printf "%s\n- name: ADMIN_PASSWORD\n  valueFrom: {secretKeyRef: {name: %s, key: password}}" $api (.Values.admin.existingSecret | default (printf "%s-admin" $p)) }}
@@ -47,6 +50,13 @@
 ---
 {{- $prober := join "\n" (list (include "platform.env.edition" .) (include "platform.env.database" .) (include "platform.env.flags" .)) }}
 {{- $prober = printf "%s\n- {name: LOCATION, value: %s}\n- {name: ALLOW_PRIVATE_TARGETS, value: %s}" $prober (.Values.prober.location | quote) (.Values.prober.allowPrivateTargets | toString | quote) }}
+{{- /* With private targets allowed, the platform's own services stay out of reach (the edge and the portal are the public entry point). */}}
+{{- $deny := list }}
+{{- range (list "api" "authz" "tenant-router" "mcp" "rum-collector" "pipeline" "events-gw" "flagd" "garage" "mailpit" "postgres" "redis" "metrics" "logs" "traces" "events" "grafana" "jaeger" "kafka" "flink" "prober") }}
+{{- $deny = append $deny (printf "%s-%s" $p .) }}
+{{- end }}
+{{- $deny = concat $deny (.Values.prober.denyHosts | default list) }}
+{{- $prober = printf "%s\n- {name: PROBE_DENY_HOSTS, value: %s}\n- {name: PROBE_DENY_CIDRS, value: %s}" $prober (join "," $deny | quote) (join "," (.Values.prober.denyCIDRs | default list) | quote) }}
 {{- /* Unprivileged ICMP sockets for the ping probe (a safe sysctl). */ -}}
 {{ include "platform.goWorkload" (dict "ctx" $ "name" "prober" "binary" "prober" "port" 8080 "probePort" 8080 "probe" "/healthz" "values" .Values.prober "env" $prober "sysctls" (list (dict "name" "net.ipv4.ping_group_range" "value" "0 2147483647"))) }}
 {{- end }}

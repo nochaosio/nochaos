@@ -774,6 +774,20 @@ var probeKind = &configKind{
 		if err := p.Validate(prober, lim); err != nil {
 			return err
 		}
+		// A module's stored secrets go only to targets an admin chose
+		// (credentialsDenied in probes.go): a member may keep an existing
+		// probe as it is, not aim one at a new target.
+		if it := e.lookup(probeModuleKind.Kind, sp.Module); it != nil && !store.RoleAtLeast(e.sess.Role, store.RoleAdmin) {
+			if m, ok := it.raw.(probes.Module); ok && m.HasCredentials() {
+				var cur *probeSpec
+				if d.Cur != nil {
+					cur, _ = d.Cur.Spec.(*probeSpec)
+				}
+				if cur == nil || cur.Target != p.Target || cur.Module != p.Module {
+					return userErr(errCredentialedModule, sp.Module)
+				}
+			}
+		}
 		*sp = probeSpec{Name: p.Name, Target: p.Target, Module: p.Module, IntervalS: p.IntervalS, TimeoutS: p.TimeoutS,
 			Environment: p.Environment, Labels: p.Labels, Enabled: p.Enabled}
 		if len(sp.Labels) == 0 {

@@ -62,8 +62,9 @@ stream:
   # Empty: <prefix>-kafka:9092 (the nochaos-stream chart).
   kafkaBrokers: ""
 
-# First run: without it, the portal asks for the organization and its admin
-# on the first visit. With it, the API creates them on start.
+# First run: with it, the API creates the organization and its admin on
+# start. Without it, the default admin (admin / admin; the first sign-in
+# asks for a new password).
 admin:
   organization: ""
   email: ""
@@ -71,6 +72,10 @@ admin:
   # Or an existing Secret with the key "password".
   password: ""
   existingSecret: ""
+  # With the ingress on, an install without admin.email is refused: the
+  # default admin / admin would belong to whoever signs in first. true
+  # accepts that risk (you sign in before the ingress is reachable).
+  allowDefaultAdmin: false
 
 # Generated on install and kept on upgrades when empty.
 secrets:
@@ -127,6 +132,11 @@ prober:
   # Allow probes of private addresses (in-cluster services). Off: only the
   # internet can be probed.
   allowPrivateTargets: false
+  # With private targets allowed, what a probe may still not reach: the
+  # platform's own services are always denied; add other hosts (external
+  # stores) and CIDRs (the pod and service ranges of the cluster).
+  denyHosts: []
+  denyCIDRs: []
   extraEnv: []
   resources:
     requests: {cpu: 20m, memory: 32Mi}

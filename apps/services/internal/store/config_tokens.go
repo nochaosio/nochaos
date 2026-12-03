@@ -95,9 +95,11 @@ func (s *Store) ConfigTokens(ctx context.Context, tenantID string) ([]ConfigToke
 	return out, rows.Err()
 }
 
-// RevokeConfigToken stops a key at once.
-func (s *Store) RevokeConfigToken(ctx context.Context, tenantID, id string) error {
-	tag, err := s.DB.Exec(ctx, `UPDATE config_tokens SET revoked_at=now() WHERE id=$1 AND tenant_id=$2 AND revoked_at IS NULL`, id, tenantID)
+// RevokeConfigToken stops a key at once. With userID set, only a key that
+// user created (a member revokes their own keys; an admin any of them).
+func (s *Store) RevokeConfigToken(ctx context.Context, tenantID, id, userID string) error {
+	tag, err := s.DB.Exec(ctx, `UPDATE config_tokens SET revoked_at=now()
+		WHERE id=$1 AND tenant_id=$2 AND revoked_at IS NULL AND ($3 = '' OR user_id::text = $3)`, id, tenantID, userID)
 	if err != nil {
 		return err
 	}

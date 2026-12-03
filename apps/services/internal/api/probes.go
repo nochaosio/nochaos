@@ -14,6 +14,7 @@ import (
 
 	"github.com/nochaosio/nochaos/apps/services/internal/alerts"
 	"github.com/nochaosio/nochaos/apps/services/internal/probes"
+	"github.com/nochaosio/nochaos/apps/services/internal/store"
 )
 
 // Synthetic probes (docs/synthetics.md): CRUD of probes and custom modules,
@@ -36,6 +37,31 @@ func (s *Server) probeError(w http.ResponseWriter, err error) {
 	default:
 		s.internalError(w, err)
 	}
+}
+
+// errCredentialedModule: a member points a target at a module that sends a
+// stored secret (bearer token, basic auth password, API key header). The
+// target is free, so a member could send an admin's secret to their own host.
+const errCredentialedModule = "module %q sends stored credentials: only an admin can choose the targets it is sent to"
+
+// credentialsDenied answers 403 and returns true when a non-admin session
+// would send module m's stored credentials to a target of their choosing.
+func credentialsDenied(w http.ResponseWriter, sess Session, m probes.Module) bool {
+	if !m.HasCredentials() || store.RoleAtLeast(sess.Role, store.RoleAdmin) {
+		return false
+	}
+	writeError(w, http.StatusForbidden, fmt.Sprintf(errCredentialedModule, m.Name))
+	return true
+}
+
+// probeModuleDenied is credentialsDenied for the module a probe names. A
+// module that does not exist is left to the probe's own validation.
+func (s *Server) probeModuleDenied(w http.ResponseWriter, r *http.Request, sess Session, name string) bool {
+	m, err := s.probeStore().Module(r.Context(), sess.TenantID, name)
+	if err != nil {
+		return false
+	}
+	return credentialsDenied(w, sess, m)
 }
 
 // probeItem is a probe with its list figures.
@@ -106,6 +132,9 @@ func (s *Server) probeCreate(w http.ResponseWriter, r *http.Request, sess Sessio
 	if err == nil && enabled == nil {
 		p.Enabled = true
 	}
+	if err == nil && s.probeModuleDenied(w, r, sess, p.Module) {
+		return
+	}
 	if err == nil {
 		err = s.probeStore().Create(r.Context(), p)
 	}
@@ -127,6 +156,9 @@ func (s *Server) probeUpdate(w http.ResponseWriter, r *http.Request, sess Sessio
 				p.Enabled = prev.Enabled
 			}
 		}
+	}
+	if err == nil && s.probeModuleDenied(w, r, sess, p.Module) {
+		return
 	}
 	if err == nil {
 		err = s.probeStore().Update(r.Context(), p)
@@ -394,6 +426,10 @@ func (s *Server) probeTest(w http.ResponseWriter, r *http.Request, sess Session)
 				s.probeError(w, err)
 				return
 			}
+			// The stored secrets of a saved module go only where an admin says.
+			if credentialsDenied(w, sess, prev) {
+				return
+			}
 			m.KeepSecrets(prev)
 		}
 		name := m.Name
@@ -409,6 +445,9 @@ func (s *Server) probeTest(w http.ResponseWriter, r *http.Request, sess Session)
 		var err error
 		if m, err = st.Module(r.Context(), sess.TenantID, body.Module); err != nil {
 			s.probeError(w, probes.ValidationError{Msg: fmt.Sprintf("module %q does not exist", body.Module)})
+			return
+		}
+		if credentialsDenied(w, sess, m) {
 			return
 		}
 	}

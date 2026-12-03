@@ -62,7 +62,7 @@ function HTTPFields({ c, set }) {
             </div>
           )}
           {auth === 'bearer' && <input className="input mono" type="password" placeholder="Token" value={c.bearer_token || ''} onChange={(e) => set({ bearer_token: e.target.value })} />}
-          {(c.basic_auth?.password === SECRET || c.bearer_token === SECRET) && <Hint>The stored secret is kept unless you type a new one.</Hint>}
+          {(c.basic_auth?.password === SECRET || c.bearer_token === SECRET || Object.values(c.headers || {}).includes(SECRET)) && <Hint>The stored secret is kept unless you type a new one. Only an admin can point a probe at a module with credentials.</Hint>}
         </div>
         <label className="field"><span>Proxy</span>
           <input className="input mono" placeholder="http://user:pass@proxy.example.com:3128" value={c.proxy_url || ''} onChange={(e) => set({ proxy_url: e.target.value })} />

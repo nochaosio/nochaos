@@ -452,3 +452,36 @@ func TestBuiltinsAreValid(t *testing.T) {
 		}
 	}
 }
+
+func TestSensitiveHeadersAreSecrets(t *testing.T) {
+	stored := Module{Name: "m", Prober: HTTP, Config: Config{HTTP: &HTTPConfig{
+		Headers: map[string]string{"X-API-Key": "k3y", "Accept": "application/json"},
+	}}}
+	if !stored.HasCredentials() {
+		t.Fatal("an API key header is a credential")
+	}
+	red := stored.Redacted()
+	if red.Config.HTTP.Headers["X-API-Key"] != Secret || red.Config.HTTP.Headers["Accept"] != "application/json" {
+		t.Fatalf("headers: %+v", red.Config.HTTP.Headers)
+	}
+	if stored.Config.HTTP.Headers["X-API-Key"] != "k3y" {
+		t.Fatal("Redacted changed the original")
+	}
+	back := red
+	back.KeepSecrets(stored)
+	if back.Config.HTTP.Headers["X-API-Key"] != "k3y" {
+		t.Fatalf("header placeholder not restored: %+v", back.Config.HTTP.Headers)
+	}
+	plain := Module{Name: "p", Prober: HTTP, Config: Config{HTTP: &HTTPConfig{Headers: map[string]string{"Accept": "text/html"}}}}
+	if plain.HasCredentials() {
+		t.Fatal("Accept is not a credential")
+	}
+	for _, m := range []Module{
+		{Prober: HTTP, Config: Config{HTTP: &HTTPConfig{BearerToken: "t"}}},
+		{Prober: HTTP, Config: Config{HTTP: &HTTPConfig{BasicAuth: &BasicAuth{Username: "u", Password: "p"}}}},
+	} {
+		if !m.HasCredentials() {
+			t.Fatalf("credentials not seen: %+v", m.Config.HTTP)
+		}
+	}
+}

@@ -127,9 +127,13 @@ func (s *Server) configKeyCreate(w http.ResponseWriter, r *http.Request, sess Se
 
 // configKeyRevoke answers DELETE /api/config/keys/{id}.
 func (s *Server) configKeyRevoke(w http.ResponseWriter, r *http.Request, sess Session) {
-	err := s.store.RevokeConfigToken(r.Context(), sess.TenantID, r.PathValue("id"))
+	owner := sess.UserID // a member revokes only their own keys, never an admin's CI key
+	if store.RoleAtLeast(sess.Role, store.RoleAdmin) {
+		owner = ""
+	}
+	err := s.store.RevokeConfigToken(r.Context(), sess.TenantID, r.PathValue("id"), owner)
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "key not found or already revoked")
+		writeError(w, http.StatusNotFound, "key not found or already revoked (a member revokes only the keys they created)")
 		return
 	}
 	if err != nil {

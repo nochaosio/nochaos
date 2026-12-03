@@ -18,7 +18,8 @@ prefix, or point `stores.*` at your own URLs. Most installs use the
 | `image.services`, `image.portal` | `ghcr.io/nochaosio/nochaos/*`, appVersion | The nochaos images |
 | `modules.<name>` | all on but `flow` | Product modules; off hides it and stops its workload |
 | `stores.<store>` | `auto` | `auto`: `<prefix>-<store>`; empty: left out; else a URL |
-| `admin.email`, `admin.username`, `admin.password` | empty | Headless first run; empty: the portal asks on the first visit |
+| `admin.email`, `admin.username`, `admin.password` | empty | Headless first run; empty: the default admin (admin / admin, a new password asked at the first sign-in) |
+| `admin.allowDefaultAdmin` | `false` | With `ingress.enabled`, an install without `admin.email` is refused (the default admin would belong to whoever signs in first); `true` accepts it |
 | `secrets.existingSecret` | empty | Your own Secret instead of the generated one |
 | `guards.rateLimitRPS` | `1000` | Ingestion requests per second per organization |
 | `guards.badKeysPerMinute` | `600` | Requests with a missing or unknown API key per client address and minute (then 429) |
