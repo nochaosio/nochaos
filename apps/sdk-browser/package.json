@@ -24,8 +24,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@rrweb/rrweb-plugin-console-record": "^2.2.0",
-    "rrweb": "^2.2.0"
+    "@rrweb/rrweb-plugin-console-record": "^2.3.1",
+    "rrweb": "^2.3.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
