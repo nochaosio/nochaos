@@ -59,5 +59,10 @@ spec:
           readinessProbe: {httpGet: {path: /healthz, port: metrics}, periodSeconds: 10}
           livenessProbe: {httpGet: {path: /healthz, port: metrics}, periodSeconds: 20, failureThreshold: 6}
           resources: {{- toYaml $v.resources | nindent 12 }}
-          {{- include "stream.containerSecurity" $ | nindent 10 }}
+          # Buffers in memory and writes nothing to disk, so the root
+          # filesystem is read-only, like the Go services of nochaos-platform.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
 {{- end }}
