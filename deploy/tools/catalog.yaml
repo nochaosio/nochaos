@@ -127,7 +127,7 @@ tools:
     name: Grafana
     role: Embedded explorers and dashboards next to the native ones
     license: AGPL-3.0
-    version: "13.2.5"
+    version: "13.3.2"
     images: [grafana/grafana]
     homepage: https://grafana.com/oss/grafana/
     profiles: [single, ha, cloud]
