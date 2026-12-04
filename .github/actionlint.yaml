@@ -1,3 +1,4 @@
-# Labels of the org self-hosted runners (ARC in nochaosio/proxmox).
+# Labels of the org self-hosted runners (ARC in nochaosio/proxmox). Only the
+# Delivery `images` job uses one (it pushes to the registry on the LAN).
 self-hosted-runner:
   labels: [proxmox]
