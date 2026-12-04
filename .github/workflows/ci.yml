@@ -2,7 +2,8 @@ name: CI
 
 # Nothing vulnerable, secret or misconfigured may slip in (every push).
 # Compose files and POCs: pocs.yml. Tests, images and deploy: delivery.yml.
-# Self-hosted runners (label "proxmox", ARC in nochaosio/proxmox).
+# GitHub-hosted runners: free for a public repository, and code from pull
+# requests never runs on our machines.
 on:
   pull_request:
     branches: [main]
@@ -20,7 +21,7 @@ jobs:
   # Static analysis for security bugs; accepted findings are listed, with the
   # reason, in .semgrepignore.
   static-analysis:
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     container:
@@ -33,7 +34,7 @@ jobs:
       - run: semgrep scan --config p/default --severity ERROR --metrics off --error
 
   scan-source:
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
@@ -56,7 +57,7 @@ jobs:
   # A part whose code changed since the last release must have a new version
   # (docs/versioning.md).
   versions:
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
