@@ -4,6 +4,7 @@ are unique, every image of a tool is pinned to the catalog's version across
 the repository (dev/, infra/, deploy/, Dockerfiles), the files the two store
 charts share are equal, and TOOLS.md is the table generated from it (run
 with --write to regenerate it). Needs PyYAML."""
+import os
 import pathlib
 import re
 import sys
@@ -11,6 +12,9 @@ import sys
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# A checkout of https://github.com/nochaosio/nochaos-helm-charts: next to this
+# repository by default, NOCHAOS_CHARTS elsewhere.
+CHARTS = pathlib.Path(os.environ.get("NOCHAOS_CHARTS", ROOT.parent.parent / "nochaos-helm-charts"))
 PROFILES = {"single", "ha", "cloud"}
 REQUIRED = ("id", "name", "role", "license", "homepage", "profiles", "used_by")
 
@@ -68,8 +72,10 @@ def pinned_versions(tools):
     files = [repo / "dev/compose.yaml", repo / "infra/charts/tenant-stack/values.yaml",
              repo / "apps/flink-jobs/Dockerfile", repo / "apps/flow/Dockerfile.kafka"]
     for pattern in ("dev/**/Dockerfile", "infra/images/*/Dockerfile", "deploy/compose/**/*.yaml",
-                    "deploy/compose/**/Dockerfile", "deploy/helm/*/values.yaml"):
+                    "deploy/compose/**/Dockerfile"):
         files += sorted(repo.glob(pattern))
+    # The Helm charts live in nochaosio/nochaos-helm-charts (CI checks it out).
+    files += sorted(CHARTS.glob("charts/*/values.yaml"))
     errors, seen = [], set()
     for f in files:
         for image, tag, line in image_refs(f):
@@ -87,13 +93,15 @@ def pinned_versions(tools):
 
 
 # Files kept in two charts (one per installation path) that must stay the same.
-SAME = [("infra/charts/tenant-stack/files/red-dashboard.json", "deploy/helm/nochaos-stores/files/red-dashboard.json")]
+SAME = [("infra/charts/tenant-stack/files/red-dashboard.json", "charts/nochaos-stores/files/red-dashboard.json")]
 
 
 def same_files():
     repo = ROOT.parent
-    return [f"{b} differs from {a}: copy one over the other" for a, b in SAME
-            if (repo / a).read_bytes() != (repo / b).read_bytes()]
+    if not (CHARTS / "charts").is_dir():
+        return [f"no checkout of nochaos-helm-charts at {CHARTS}: clone it next to this repository or set NOCHAOS_CHARTS"]
+    return [f"nochaos-helm-charts {b} differs from {a}: copy one over the other" for a, b in SAME
+            if (repo / a).read_bytes() != (CHARTS / b).read_bytes()]
 
 
 def main():

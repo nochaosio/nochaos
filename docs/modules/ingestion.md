@@ -42,7 +42,7 @@ flowchart LR
 5. `tenant-router` (`internal/router/router.go`) picks the backend from the `x-tenant-id` header, or splits spanmetrics batches by the `tenant.id` attribute. It applies the account's privacy policy and drops data of inactive accounts (`tenantgate.go`).
 6. With the stream on, the Flink jobs read those topics: `usage-aggregator` counts bytes and items, `telemetry-insights` keeps services, counts and error groups.
 
-`make dev` runs this as one collector without Kafka; `STREAM=1` adds Kafka and Flink (`dev/compose.yaml`, profile `stream`). The Helm charts of `deploy/helm` use the same single-collector pipeline, with Kafka from the `nochaos-stream` chart when the stream is on.
+`make dev` runs this as one collector without Kafka; `STREAM=1` adds Kafka and Flink (`dev/compose.yaml`, profile `stream`). The Helm charts (nochaos-helm-charts) use the same single-collector pipeline, with Kafka from the `nochaos-stream` chart when the stream is on.
 
 ## Read path
 
@@ -82,7 +82,7 @@ Score: not assessed (no row of its own in `docs/maturity.md`).
 What works, from rows that touch it: a revoked key is refused at ingestion within 1.6 s; data privacy masking is verified in storage; numbers the testers sent arrive exactly in services, logs, hosts and events.
 What is left:
 - The Overview ingestion card reads 0 without the usage pipeline, with no "pipeline not running" state (`docs/maturity.md`).
-- One Flink session cluster is shared by all jobs and tenants (seen in `apps/flink-jobs/submit-jobs.sh` and the `nochaos-stream` chart in `deploy/helm`).
+- One Flink session cluster is shared by all jobs and tenants (seen in `apps/flink-jobs/submit-jobs.sh` and the `nochaos-stream` chart of nochaos-helm-charts).
 
 Migration to a plugin: does not apply. The catalog entry uses step 0. In the plugin contract this path is what the capabilities `metrics-store`, `logs-store`, `traces-store`, `events-store` and `stream-aggregation` stand for (`DefaultCapabilities` in `apps/services/internal/api/plugins.go`).
 What blocks the next step: `telemetry-insights` writes `error_groups` and `error_minutes`, which the apm module reads, and `trace-analytics`, `log-patterns` and `schema-drift` share the same cluster and `common` package. `docs/migration/README.md` lists "stream aggregation as a capability" as an SDK gap.

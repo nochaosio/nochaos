@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The community edition on a one-node kind cluster, installed with the Helm
-# charts of deploy/helm and the images of this checkout (built by make dev,
+# charts of nochaos-helm-charts (a checkout next to this one, or GHCR) and the images of this checkout (built by make dev,
 # or here when missing).
 #
 #   scripts/kind.sh up        # cluster "nochaos": install, check every signal end to end, keep it running

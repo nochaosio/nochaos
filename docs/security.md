@@ -131,7 +131,7 @@ it likes, so only the entries our own proxies append are read:
 - Envoy runs with `use_remote_address: true` and `xff_num_trusted_hops: 0`:
   it appends the address of the peer it accepted the connection from and
   trusts nothing in front of it. In `make dev` it is set on both listeners
-  of `dev/config/envoy.yaml`; the Helm charts of `deploy/helm` set the same
+  of `dev/config/envoy.yaml`; the Helm charts (nochaos-helm-charts) set the same
   (`edge.trustedHops`, default 0).
 - The API takes the entry `CLIENT_IP_XFF_HOPS` positions from the right
   (default 1: Envoy alone). Anything to the left of it was written by the

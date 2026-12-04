@@ -24,11 +24,11 @@ also deletes the data. Details: [development.md](development.md).
 
 ## Kubernetes on kind
 
-The same images, installed with the Helm charts of `deploy/helm` on a
+The same images, installed with the Helm charts of [nochaos-helm-charts](https://github.com/nochaosio/nochaos-helm-charts) on a
 one-node kind cluster:
 
 ```sh
-make kind                   # cluster "nochaos", images from this checkout, chart from deploy/helm
+make kind                   # cluster "nochaos", images from this checkout, charts from ../nochaos-helm-charts
 make kind-down
 ```
 
@@ -41,7 +41,7 @@ Kafka and Flink are on, as in the chart; `STREAM=0 make kind` leaves them out.
 ## Your own installation
 
 Use the released images and charts: [deploy/](../deploy)
-(`deploy/compose` for Docker Compose, `deploy/helm` for Helm). `make up`
+(`deploy/compose` for Docker Compose, nochaos-helm-charts for Helm). `make up`
 runs that Compose stack with images built from this checkout.
 
 ## Testing

@@ -196,7 +196,7 @@ alerter notify.Worker ── every 5 s ── claim due rows (FOR UPDATE SKIP LO
 - The key is `NOTIFY_KEY` (64 hex characters), read by the API and the
   alerter. `make dev` sets a dev-only key in `dev/compose.yaml`
   (`OOP_DEV_NOTIFY_KEY` overrides it). The `nochaos-platform` Helm chart of
-  `deploy/helm` takes `secrets.notifyKey` (key `notify-key` of the chart's
+  The `nochaos` chart (nochaos-helm-charts) takes `secrets.notifyKey` (key `notify-key` of the chart's
   Secret) and generates a random one on install when it is empty, kept on
   upgrades. Without it the API refuses to create
   channels (503) and the alerter does not deliver. **Changing the key makes the
