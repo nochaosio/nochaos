@@ -1,7 +1,7 @@
 # Tenant Grafana: datasource plugins baked in, and a database that already
 # went through every migration, so a new tenant's Grafana starts in seconds
 # instead of about a minute (tenant pods have no internet egress).
-FROM grafana/grafana:13.2.5
+FROM grafana/grafana:13.3.2
 USER root
 RUN mkdir -p /var/lib/grafana-plugins \
  && grafana cli --pluginsDir /var/lib/grafana-plugins plugins install victoriametrics-logs-datasource \
