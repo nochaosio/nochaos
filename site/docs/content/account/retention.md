@@ -5,7 +5,7 @@ order: 6
 ---
 
 Each store keeps data for the time its installation sets. The defaults of the
-[Helm charts](https://github.com/nochaosio/nochaos/tree/main/deploy/helm):
+[Helm charts](https://github.com/nochaosio/nochaos-helm-charts):
 
 | Data | Store | Default | Chart value |
 |---|---|---|---|

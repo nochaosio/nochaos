@@ -63,7 +63,11 @@ fi
 [ "${STREAM:-1}" = 0 ] && sets+=(--set global.stream.enabled=false)
 
 echo "== install"
-chart=${CHART:-$root/helm/nochaos}
+# The charts: a checkout of nochaosio/nochaos-helm-charts next to this
+# repository, or the published ones.
+charts=${NOCHAOS_CHARTS:-$root/../../nochaos-helm-charts}
+if [ -z "${CHART:-}" ] && [ ! -d "$charts/charts/nochaos" ]; then CHART=oci://ghcr.io/nochaosio/charts/nochaos; fi
+chart=${CHART:-$charts/charts/nochaos}
 if [ -z "${CHART:-}" ]; then $helm dependency update "$chart" >/dev/null; elif [[ "$chart" != oci://* ]]; then $helm repo update >/dev/null; fi
 echo "   chart: $chart${VERSION:+ $VERSION}"
 start=$SECONDS

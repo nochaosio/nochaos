@@ -6,7 +6,7 @@ The code lives in [`apps/flow`](../apps/flow) (copied from the telemetry-flow la
 
 ## What runs where
 
-The lab runs apart from the platform. In the managed service it has its own namespace **`oop-flow`**; those manifests moved out of this repository with the rest of the cluster topology, and the Helm charts of `deploy/helm` do not include the lab (`modules.flow: false`). Locally it runs from `apps/flow` with its own Compose file. The managed-service layout:
+The lab runs apart from the platform. In the managed service it has its own namespace **`oop-flow`**; those manifests moved out of this repository with the rest of the cluster topology, and the Helm charts (nochaos-helm-charts) do not include the lab (`modules.flow: false`). Locally it runs from `apps/flow` with its own Compose file. The managed-service layout:
 
 | Pod | Image | Role | Requests / limits |
 | --- | --- | --- | --- |

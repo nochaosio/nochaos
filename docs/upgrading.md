@@ -25,7 +25,7 @@ in two places of this repository that move together:
 | Where | Used by |
 |---|---|
 | `dev/compose.yaml` | `make dev` and the e2e tests |
-| `deploy/compose`, the charts' `values.yaml` in `deploy/helm` and `deploy/TOOLS.md` | Helm and Compose installations |
+| `deploy/compose`, the charts' `values.yaml` in nochaos-helm-charts and `deploy/TOOLS.md` | Helm and Compose installations |
 
 How a tool is upgraded:
 

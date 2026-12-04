@@ -7,7 +7,7 @@ order: 1
 nochaos is built from open-source components (OpenTelemetry Collector,
 Envoy, Kafka, Flink, VictoriaMetrics, VictoriaLogs, VictoriaTraces, ClickHouse,
 Grafana) and a few services of its own that tie them together. It runs with Docker Compose (`make dev`) or on Kubernetes with the
-Helm charts in `deploy/helm`.
+Helm charts in [nochaos-helm-charts](https://github.com/nochaosio/nochaos-helm-charts).
 
 ## The path of a span
 
@@ -56,7 +56,7 @@ Tenant router | writes -> VictoriaTraces | traces -> VictoriaLogs | logs -> Vict
 ```
 
 The stores are one fixed stack deployed with the platform: the containers of
-`make dev`, or the `nochaos-stores` Helm chart (`deploy/helm`) on
+`make dev`, or the `nochaos-stores` Helm chart (nochaos-helm-charts) on
 Kubernetes, with retention set in that chart's values. The platform does not
 create them per account: it reads and writes them at fixed URLs.
 

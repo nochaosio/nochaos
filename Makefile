@@ -76,7 +76,7 @@ gaps-ui: ## Browser check of the docs/gaps.md modules on make dev (screenshots i
 dev-down: ## Stop make dev (dev-down VOLUMES=1 also deletes its data and .dev/)
 	scripts/dev.sh down $(if $(VOLUMES),--volumes)
 
-kind: ## The community edition on a one-node kind cluster with the Helm charts of deploy/helm [STREAM=0 without Kafka + Flink]
+kind: ## The community edition on a one-node kind cluster with the Helm charts of ../nochaos-helm-charts (or GHCR) [STREAM=0 without Kafka + Flink]
 	scripts/kind.sh up
 
 kind-down: ## Delete the kind cluster of make kind

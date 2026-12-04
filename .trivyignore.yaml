@@ -25,35 +25,15 @@ misconfigurations:
       - editions/collector/deploy/kubernetes/components/professional/kafka.yaml
     statement: Grafana and Kafka write inside their images; non-root, no capabilities
   # tenant-stack is rendered to Docker Compose only (make dev and the
-  # deploy/compose stack). Kubernetes installations use the charts in
-  # deploy/helm.
+  # deploy/compose stack). Kubernetes installations use the charts of
+  # nochaosio/nochaos-helm-charts.
   - id: KSV-0014
     paths:
       - infra/charts/tenant-stack/templates/events.yaml
       - infra/charts/tenant-stack/templates/grafana.yaml
       - infra/charts/tenant-stack/templates/jaeger.yaml
       - infra/charts/tenant-stack/templates/storage.yaml
-    statement: rendered to Docker Compose only; Kubernetes uses the deploy/helm charts
-  # deploy/helm: the third-party stores and tools (PostgreSQL, Redis, Garage,
-  # Mailpit, ClickHouse, Grafana, Jaeger UI's asset step, VictoriaMetrics,
-  # VictoriaLogs, VictoriaTraces, Kafka, Flink) write inside their images
-  # (pid files, temporary files, plugins). They run non-root under the
-  # Pod Security restricted profile, every capability dropped. Our own
-  # workloads (Go services, portal, pipeline, flagd) are read-only.
-  # Read-only roots with emptyDir mounts for each of them: issue #47.
-  - id: KSV-0014
-    paths:
-      - deploy/helm/nochaos-platform/templates/garage.yaml
-      - deploy/helm/nochaos-platform/templates/mailpit.yaml
-      - deploy/helm/nochaos-platform/templates/postgres.yaml
-      - deploy/helm/nochaos-platform/templates/redis.yaml
-      - deploy/helm/nochaos-stores/templates/events.yaml
-      - deploy/helm/nochaos-stores/templates/grafana.yaml
-      - deploy/helm/nochaos-stores/templates/jaeger.yaml
-      - deploy/helm/nochaos-stores/templates/victoria.yaml
-      - deploy/helm/nochaos-stream/templates/flink.yaml
-      - deploy/helm/nochaos-stream/templates/kafka.yaml
-    statement: third-party stores write inside their images; non-root, restricted Pod Security, no capabilities
+    statement: rendered to Docker Compose only; Kubernetes uses the nochaos-helm-charts charts
   # Garage for Compose (make dev and deploy/compose): root on purpose, the
   # objstore volumes are owned by root (see the Dockerfile).
   - id: DS-0002

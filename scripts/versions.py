@@ -86,7 +86,6 @@ def tools():
 
 # Where deploy/ names the version of the nochaos images it installs.
 APP_VERSION = [
-    ("deploy/helm/*/Chart.yaml", r'^(appVersion: ")([^"]+)(")'),
     ("deploy/compose/.env.example", r"^(NOCHAOS_VERSION=)(\S+)()"),
     ("deploy/compose/**/*compose*.yaml", r"(NOCHAOS_VERSION:-)([^}]+)(\})"),
     ("deploy/compose/*.sh", r"(NOCHAOS_VERSION:-)([^}]+)(\})"),
@@ -114,30 +113,15 @@ def app_version():
 def set_app_version(new):
     if not re.fullmatch(r"\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?", new):
         sys.exit(f"not a version: {new}")
-    bumped = {}
     for pattern, rx in APP_VERSION:
         for f in sorted(ROOT.glob(pattern)):
             old = f.read_text()
             text = re.sub(rx, lambda m: m.group(1) + new + m.group(3), old, flags=re.M)
-            if f.name == "Chart.yaml" and text != old:
-                # A chart whose content changes needs a new version (ct lint).
-                def bump(m):
-                    major, minor, patch = m.group(2).split(".")
-                    v = f"{major}.{minor}.{int(patch) + 1}"
-                    bumped[f.parent.name] = v
-                    return m.group(1) + v
-                text = re.sub(r"^(version: )(\d+\.\d+\.\d+)$", bump, text, count=1, flags=re.M)
             if text != old:
                 f.write_text(text)
                 print(f"  {f.relative_to(ROOT)}")
-    # The umbrella chart depends on the exact versions of the others.
-    umbrella = ROOT / "deploy/helm/nochaos/Chart.yaml"
-    text = umbrella.read_text()
-    for name, v in bumped.items():
-        text = re.sub(rf"(- name: {re.escape(name)}\n\s+version: )\S+", rf"\g<1>{v}", text)
-    umbrella.write_text(text)
-    for name, v in sorted(bumped.items()):
-        print(f"  chart {name} {v}")
+    # The Helm charts (nochaosio/nochaos-helm-charts) follow each release by
+    # themselves: a workflow there opens the pull request.
 
 
 def last_tag():

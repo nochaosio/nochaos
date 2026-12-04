@@ -14,7 +14,7 @@ version, so a release says exactly what changed and where.
 | The plugin SDK | `apps/services/pkg/sdk/VERSION` | `apps/services/pkg/sdk/CHANGELOG.md` |
 | The extension API | `extension.APIVersion` | `apps/services/pkg/sdk/CHANGELOG.md` |
 | The browser SDK | `apps/sdk-browser/package.json` | `apps/sdk-browser/CHANGELOG.md` |
-| Each Helm chart | `version` in `deploy/helm/<chart>/Chart.yaml` | the pull request |
+| Each Helm chart | `version` in `charts/<chart>/Chart.yaml` of nochaos-helm-charts | the pull request |
 | The database schema | the number of the last migration | the migration file |
 
 All follow [SemVer](https://semver.org). While a version is `0.y.z`, a minor

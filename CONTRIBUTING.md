@@ -12,7 +12,7 @@ like. How the system is built is in [docs/architecture.md](docs/architecture.md)
 | Node.js 26 and npm | portal, browser SDK, smoke tests |
 | Docker | `make dev`, integration tests, Flink tests (Maven runs in a container) |
 | Python 3, curl, jq, git | scripts and `make dev` |
-| kind, kubectl, helm | only for `make kind` (the Helm charts in `deploy/helm`) |
+| kind, kubectl, helm | only for `make kind` (the Helm charts, cloned next to this repository: `git clone https://github.com/nochaosio/nochaos-helm-charts ../nochaos-helm-charts`) |
 
 If your
 Go comes from mise without a default version, prefix commands with
@@ -55,7 +55,7 @@ Go comes from mise without a default version, prefix commands with
 | `make portal-smoke` | Every portal screen in 3 themes, phone viewport and keyboard shortcuts (needs `make dev`) |
 | `make stream-test` | Stream analytics end to end on `make dev STREAM=1`: exact counts, crash and replay |
 | `make dev-down` | Stop `make dev` (`VOLUMES=1` also deletes its data and `.dev/`) |
-| `make kind`, `make kind-down` | The community edition on a one-node kind cluster with the Helm charts of `deploy/helm` (`STREAM=0` without Kafka + Flink, `BUILD=1` rebuilds the images) |
+| `make kind`, `make kind-down` | The community edition on a one-node kind cluster with the Helm charts of `../nochaos-helm-charts`, or GHCR when there is no checkout (`STREAM=0` without Kafka + Flink, `BUILD=1` rebuilds the images) |
 | `make up`, `make down` | The Compose stack people install (`deploy/compose`), with images built from this checkout |
 | `make deploy-check` | `deploy/`: tools catalog, every chart linted and rendered, the Compose stack's static checks |
 | `make catalog`, `make catalog-check` | Check the module catalog and rewrite, or check, its generated pages |
@@ -93,7 +93,7 @@ DATABASE_URL=postgres://postgres:it@127.0.0.1:55432/oop REDIS_ADDR=127.0.0.1:563
 Most work happens in `make dev`: the real ingestion path (Envoy, `authz`,
 collector, `tenant-router`) and the real stores, in Docker Compose. `make
 kind` runs the same images on Kubernetes with the Helm charts of
-`deploy/helm`, and `make up` the Compose stack people install
+`../nochaos-helm-charts`, and `make up` the Compose stack people install
 (`deploy/compose`). URLs and details: [docs/running.md](docs/running.md).
 
 | You change | Loop |
@@ -101,7 +101,7 @@ kind` runs the same images on Kubernetes with the Helm charts of
 | Go code | `make check`, `make test-integration`, then `make dev` and `make dev-watch` to try it |
 | Portal | `make dev-portal` against `make dev` |
 | Flink jobs | `make test`, then `make stream-test` |
-| The store chart or `dev/` | `make dev`, `make dev-test`; `make kind BUILD=1` when the Helm charts in `deploy/helm` change too |
+| The store chart or `dev/` | `make dev`, `make dev-test`; `make kind BUILD=1` when the Helm charts (nochaos-helm-charts) change too |
 | `deploy/` | `make deploy-check`, then `make up` (Compose) or `make kind` (Helm) |
 | A product module | Keep it behind its flag while it is unfinished |
 
@@ -131,7 +131,7 @@ make kind BUILD=1      # when you touch how it runs on Kubernetes
   it touches the database, an integration test (`*_integration_test.go`).
 - Never commit secrets. `.env.local` and `.dev/` are ignored.
 - Changes that span code and how it is installed (Compose in `dev/`,
-  `deploy/compose` and the charts in `deploy/helm`) change all of them in
+  `deploy/compose`, and the charts in nochaos-helm-charts through its own pull request) change all of them in
   the same pull request.
 - Third-party versions are pinned in `dev/compose.yaml`, the store chart and
   `deploy/`; they move together ([docs/upgrading.md](docs/upgrading.md)).

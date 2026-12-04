@@ -173,7 +173,7 @@ curl -s https://nochaos.io/mcp -H "Authorization: Bearer mcp_..." \
 ## Deployment
 
 - `make dev`: the `mcp` service of `dev/compose.yaml` (the services image with entrypoint `/usr/local/bin/mcp`, Compose profile `mcp`), and the route `path: /mcp` to it on the app listener of `dev/config/envoy.yaml`, timeout 60 s.
-- Kubernetes: the Helm charts of `deploy/helm` run it as the `mcp` workload of the `nochaos-platform` chart (`modules.mcp`, on by default), with `API_URL` pointing at the API Service and the same `/mcp` route, timeout 60 s, on the chart's Envoy.
+- Kubernetes: the Helm charts ([nochaos-helm-charts](https://github.com/nochaosio/nochaos-helm-charts)) run it as the `mcp` workload of the `nochaos-platform` chart (`modules.mcp`, on by default), with `API_URL` pointing at the API Service and the same `/mcp` route, timeout 60 s, on the chart's Envoy.
 - Delivery builds it with the other Go binaries (one image).
 
 ## Tests

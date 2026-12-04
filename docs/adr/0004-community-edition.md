@@ -29,7 +29,7 @@ fork.
   repository's `api`, `authz` and `rum-collector` refuse another `EDITION`.
 - **The repository builds, runs and tests the community edition only**:
   Docker Compose (`make dev`, `dev/`) and the public Helm charts of
-  `deploy/helm` (`make kind`, [ADR 0005](0005-one-repository.md)). A deployment's own manifests and topology
+  the charts of nochaos-helm-charts (`make kind`, [ADR 0005](0005-one-repository.md)). A deployment's own manifests and topology
   live with that deployment.
 
 ## Consequences
