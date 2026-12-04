@@ -2,8 +2,10 @@ name: Delivery
 
 # Test what changed and build only the images whose code changed (tags are
 # content hashes, scripts/registry-images.sh). It never deploys anything.
-# Runs on the org's self-hosted runners (label "proxmox"): on the LAN, next
-# to the registry, and without hosted-runner minutes.
+# Tests run on GitHub-hosted runners: free for a public repository, and code
+# from pull requests never runs on our machines. Only `images` stays on the
+# self-hosted runner (label "proxmox"): it pushes to the registry on the LAN
+# (vars.REGISTRY), and it runs on pushes to main only, never on a pull request.
 on:
   push:
     branches: [main]
@@ -23,7 +25,7 @@ env:
 
 jobs:
   changes:
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
@@ -64,7 +66,7 @@ jobs:
   test-go:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     defaults:
@@ -99,7 +101,7 @@ jobs:
   test-web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
@@ -123,7 +125,7 @@ jobs:
   test-flink:
     needs: changes
     if: needs.changes.outputs.flink == 'true'
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
@@ -145,7 +147,7 @@ jobs:
   test-python:
     needs: changes
     if: needs.changes.outputs.python == 'true'
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
@@ -170,7 +172,7 @@ jobs:
   test-flow:
     needs: changes
     if: needs.changes.outputs.flow == 'true'
-    runs-on: proxmox
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
