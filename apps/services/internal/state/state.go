@@ -150,8 +150,8 @@ func (s State) Reconcile(ctx context.Context, st *store.Store) error {
 		}
 	}
 	iter := s.R.Scan(ctx, 0, keys.Token("*"), 500).Iterator()
-	for iter.Next(ctx) {
-		h := strings.TrimPrefix(iter.Val(), keys.Token(""))
+	for key := range iter.Vals(ctx) {
+		h := strings.TrimPrefix(key, keys.Token(""))
 		if _, ok := valid[h]; !ok {
 			if err := s.dropToken(ctx, h); err != nil {
 				return err

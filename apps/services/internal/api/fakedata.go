@@ -251,8 +251,8 @@ func (s *Server) fakeDataTick(ctx context.Context) error {
 	}
 
 	iter := s.rdb.Scan(ctx, 0, keys.FakeDataToken("*"), 100).Iterator()
-	for iter.Next(ctx) {
-		tenant := iter.Val()[len(keys.FakeDataToken("")):]
+	for key := range iter.Vals(ctx) {
+		tenant := key[len(keys.FakeDataToken("")):]
 		vals, err := s.rdb.HGetAll(ctx, keys.FakeData(tenant)).Result()
 		if err != nil {
 			return err
