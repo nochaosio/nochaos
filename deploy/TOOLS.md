@@ -17,7 +17,7 @@ edit the catalog and run `scripts/check.py --write`.
 | [OpenTelemetry Collector (contrib)](https://opentelemetry.io/docs/collector/) | OTLP gateways, span metrics, Kafka consumers | Apache-2.0 | 0.162.0 | single, ha, cloud | platform, apm, infrastructure |
 | [Vector](https://vector.dev) | Gateway of business events | MPL-2.0 | 0.59.0 | ha, cloud | events |
 | [Envoy](https://www.envoyproxy.io) | The edge of ingestion and of the portal (TLS, rate limits, external authorization) | Apache-2.0 | 1.40.0 | ha, cloud | platform |
-| [Grafana](https://grafana.com/oss/grafana/) | Embedded explorers and dashboards next to the native ones | AGPL-3.0 | 13.2.5 | single, ha, cloud | dashboards, logs, metrics |
+| [Grafana](https://grafana.com/oss/grafana/) | Embedded explorers and dashboards next to the native ones | AGPL-3.0 | 13.3.2 | single, ha, cloud | dashboards, logs, metrics |
 | [Jaeger UI](https://www.jaegertracing.io) | Embedded trace viewer | Apache-2.0 |  | ha, cloud | apm |
 | [Garage](https://garagehq.deuxfleurs.fr) | S3-compatible object store for session recordings | AGPL-3.0 | 2.4.1 | ha, cloud | replay |
 | [flagd (OpenFeature)](https://flagd.dev) | Feature flags per account (module.<plugin id>) | Apache-2.0 | 0.17.0 | ha, cloud | platform |
